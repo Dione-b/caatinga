@@ -29,6 +29,20 @@ Actionable recovery paths for common failure modes. For the full error reference
 
 **Migration:** `ctg migrate artifacts` upgrades schema v1 → v2 on disk.
 
+### Malformed contract identifiers
+
+After a CLI upgrade, an existing artifact can fail validation if a recorded
+`contractId` is not a 56-character Stellar contract strkey (`C` plus 55
+base32 characters) or a `wasmHash` is not 64 lowercase hexadecimal characters.
+Do not weaken the schema or deploy using the malformed value. Copy the file for
+backup, identify the affected `networks.<name>.contracts.<contract>` entry,
+then re-derive the values from the deployment (for example with
+`ctg inspect --network <network>` or the Stellar CLI) and replace only the
+invalid fields. If the deployment cannot be verified, remove that contract
+entry and run `ctg deploy --network <network> --source <identity>` to create a
+fresh record. `ctg migrate artifacts` only changes the schema version; it does
+not repair identifier formats.
+
 ---
 
 ## RPC offline
