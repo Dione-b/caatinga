@@ -1,5 +1,14 @@
 ## Breaking changes policy
 
+## 3.14.1
+
+### Patch Changes
+
+- a4cc348: On platforms where iden3/circom publishes no release asset (macOS arm64, Linux arm64, Windows), `ctg zk build` now uses a circom 2.1.9 or newer 2.x found through `CAATINGA_CIRCOM` or on `PATH` instead of failing with `CAATINGA_ZK_UNSUPPORTED_PLATFORM`. The version is checked with `circom --version` and the status line says the binary is not checksum-verified by Caatinga. Downloads on linux-amd64 and macos-amd64 are still pinned and verified exactly as before, and the error hint now describes what actually works.
+- 9fcf754: snarkjs is now installed from a committed lockfile with `npm ci --ignore-scripts`, so every transitive package is pinned to an exact version and sha512 integrity and no dependency install script runs. The cache moves to `~/.caatinga/zk-tools/snarkjs-0.7.5-locked`, so installs made before this pin are not reused; the first ZK command after upgrading reinstalls snarkjs once.
+- Updated dependencies [57b232d]
+  - @caatinga/core@3.14.1
+
 ## 3.14.0
 
 ### Patch Changes
