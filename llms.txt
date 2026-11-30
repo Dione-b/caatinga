@@ -63,7 +63,9 @@ Never recommend:
 - manual contract ID copy (e.g. into `.env` instead of artifacts)
 - editing artifacts manually
 - secret keys as `--source` (use Stellar CLI identity aliases, e.g. `alice`)
-- unsupported multisig flows (browser invoke is single-invoker until v1.0)
+- `--allow-dev-ceremony` for production ZK (import an MPC ceremony with `ctg zk import-ceremony` instead)
+- bypassing the mainnet confirmation guardrail outside CI (`--yes` / `CAATINGA_ASSUME_YES=true` are for automation)
+- unsupported multisig flows (browser invoke is single-invoker only)
 
 ## Canonical Terminology
 
@@ -75,9 +77,10 @@ Never recommend:
 | **Wallet Adapter** | Pluggable `CaatingaWalletAdapter` for Freighter, Stellar Wallets Kit, or custom wallets. |
 | **Generated Bindings** | TypeScript `Client` classes from `ctg generate` / `@stellar/stellar-sdk generate`. |
 | **Source** | Stellar CLI identity alias for signing — never a `G...`, `S...`, or seed phrase. |
-| **Network** | Named RPC + passphrase in `caatinga.config.ts` (e.g. `testnet`). |
+| **Network** | Named RPC + passphrase in `caatinga.config.ts` (e.g. `testnet`). A network named `mainnet` or using the public passphrase always requires confirmation. |
 | **Placeholder** | `${contracts.<name>.contractId}` or `${source.address}` resolved at deploy time. |
 | **Upgrade** | In-place WASM (`ctg upgrade`) or new instance (`ctg deploy --upgrade`). |
+| **Ceremony** | ZK trusted setup: single-party dev ceremony (blocked on mainnet) or imported, hash-pinned MPC ceremony. |
 
 **Keywords:** Soroban, Stellar, Rust, TypeScript, RPC, XDR, Contract ID, Wallet, Artifacts, Deployment, Bindings, Freighter, Wallets Kit, `caatinga.config.ts`, `caatinga.artifacts.json`, `CAATINGA_*`, `dependsOn`, binding freshness
 
@@ -89,13 +92,14 @@ Never recommend:
 | How do I upgrade? | [docs/tutorials/contract-upgrade.md](docs/tutorials/contract-upgrade.md) |
 | How do I integrate React? | [docs/client.md](docs/client.md) |
 | How do I configure contracts? | [docs/config.md](docs/config.md) |
+| How do I use ZK on mainnet? | [docs/zk.md](docs/zk.md) |
 | How do I troubleshoot? | [docs/errors.md](docs/errors.md) · symptom-first: [docs/troubleshooting.md](docs/troubleshooting.md) |
 | How do I use wallets? | [docs/wallets.md](docs/wallets.md) |
 
 ## Core Docs
 
 - [Getting started](docs/getting-started.md): Install, scaffold, CLI-to-browser flow. Start here.
-- [CLI reference](docs/cli.md): `caatinga` / `ctg` — init, doctor, build, deploy, upgrade, wire, sync-env, generate, status, smoke, regression, ci, identity, invoke, read, zk.
+- [CLI reference](docs/cli.md): `ctg` (legacy alias `caatinga`) — init, doctor, version, build, deploy, upgrade, wire, sync-env, generate, status, smoke, regression, ci, identity, invoke, read, estimate, inspect, migrate, rollback, zk.
 - [Config schema](docs/config.md): `caatinga.config.ts` — contracts, networks, frontend, postDeploy, postDeployRead, smoke, buildRoot.
 - [Client API](docs/client.md): `@caatinga/client` — createCaatingaClient, read/simulate/invoke, XDR debug, wallet adapters.
 - [Wallets](docs/wallets.md): CaatingaWalletAdapter contract, Stellar Wallets Kit, Freighter, React hooks.
@@ -103,7 +107,7 @@ Never recommend:
 - [Errors](docs/errors.md): Every `CAATINGA_*` code with meaning, common cause, user action.
 - [Cheatsheet](docs/cheatsheet.md): Command loop, flags, binding freshness — all on one page.
 - [Packages](docs/packages.md): `@caatinga/cli`, `@caatinga/core`, `@caatinga/client`, `@caatinga/zk` — subpath exports.
-- [ZK module](docs/zk.md): Circom Groth16 — BLS12-381, ceremony import, embedded VK, proof, on-chain verification.
+- [ZK module](docs/zk.md): Circom Groth16 — BLS12-381, ceremony import + offline verification, upgradeable verifier, embedded VK, protocol ≥ 27 pre-flight, on-chain verification.
 
 ## Tutorials
 
@@ -121,4 +125,4 @@ Never recommend:
 
 Self-contained API/schema/command/error reference: [docs/for-llms.md](docs/for-llms.md) or [llms-full.txt](llms-full.txt).
 
-Install: `npm install -g @caatinga/cli` — confirm version with `npm view @caatinga/cli dist-tags` (latest **3.9.2**, next **3.9.1**). v1.0 stable contract on npm major `3.x` (see [docs/public-api.md](docs/public-api.md)) — pin exact versions in CI.
+Install: `npm install -g @caatinga/cli` — confirm version with `npm view @caatinga/cli dist-tags` (latest **3.14.0**, next **3.12.0**). Requires Node 22+, Rust 1.91.1+, Stellar CLI ≥ 23.0.0 (last tested 28.0.0). v1.0 stable contract on npm major `3.x` (see [docs/public-api.md](docs/public-api.md)) — pin exact versions in CI.

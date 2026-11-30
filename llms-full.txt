@@ -1,30 +1,34 @@
 # Caatinga — LLM Reference
 
-> **Quick context:** start at `llms.txt` (repo root) for identity, mental model, boundaries, and doc routing. This file is the detailed reference.
+> **Quick context:** start at `llms.txt` (repo root) for identity, mental model, boundaries, and doc routing. This file is the detailed reference. A shorter summary lives in `docs/for-llms.md`.
 
-Caatinga represents Deployment Orchestration + Versioned Artifacts for Soroban. It provides local, graph-aware deployment orchestration and portable, Git-versioned artifacts (`caatinga.artifacts.json`) for TypeScript teams. It orchestrates scaffold → build → deploy → binding generation → invoke/read. Build/deploy/invoke shell out to Stellar CLI; `ctg generate` runs `npx @stellar/stellar-sdk generate`.
+Caatinga is Deployment Orchestration + Versioned Artifacts for Soroban. It provides local, graph-aware deployment orchestration and portable, Git-versioned artifacts (`caatinga.artifacts.json`) for TypeScript teams. It orchestrates scaffold → build → deploy → binding generation → invoke/read. Build/deploy/invoke shell out to Stellar CLI; `ctg generate` runs `npx @stellar/stellar-sdk generate`.
 
+Human docs: [caatinga.xyz](https://caatinga.xyz).
 
 ## Install & release
 
 | Item              | Value                                                                                                   |
 | ----------------- | ------------------------------------------------------------------------------------------------------- |
-| npm dist-tag      | `latest` → **3.9.2**; `next` → **3.9.1** (`@caatinga/cli`, `@caatinga/core`, `@caatinga/client`, `@caatinga/zk`) — confirm with `npm view @caatinga/cli dist-tags` |
+| npm dist-tag      | `latest` → **3.14.0**; `next` → **3.12.0** (`@caatinga/cli`, `@caatinga/core`, `@caatinga/client`, `@caatinga/zk` release together) — always confirm with `npm view @caatinga/cli dist-tags` |
 | Status            | v1.0 stable contract on npm major `3.x`. Tier 1 breaking changes require a major bump; `3.x` holds until an explicit `4.0.0`. See `docs/public-api.md`. ZK commands are experimental. |
-| Global install    | `npm install -g @caatinga/cli` (binaries: `caatinga`, `ctg`)                                            |
-| No global install | `npx ctg <command>` (`caatinga` is a legacy alias)                                                                 |
-| Reproducible CI   | Pin an exact version (e.g. `@caatinga/cli@3.9.2`), not a floating tag                                   |
-| Fresh machine     | Node 22+, then `npx ctg doctor`. Install Rust + Stellar CLI manually.                               |
-| Stellar CLI       | Hard floor **23.0.0**; last tested **27.0.0**; newer = advisory warning only                            |
+| Global install    | `npm install -g @caatinga/cli` (binary `ctg`; `caatinga` is a legacy alias)                            |
+| No global install | `npx ctg <command>`                                                                                     |
+| Reproducible CI   | Pin an exact version (e.g. `@caatinga/cli@3.14.0`), not a floating tag                                  |
+| Fresh machine     | Node **22+**, Rust **1.91.1+** (1.81.x–1.83.x and 1.91.0 are rejected), `wasm32v1-none` target, Stellar CLI — install manually, then `npx ctg doctor` |
+| Stellar CLI       | Hard floor **23.0.0**; last tested **28.0.0**; newer = advisory warning only                            |
+| Stellar SDK       | `@stellar/stellar-sdk` hard floor **16.0.1** (binding generation)                                       |
+| Update check      | `ctg doctor` / `ctg version` compare against npm dist-tags (informational; 5 s timeout; `CAATINGA_SKIP_UPDATE_CHECK=1` disables) |
 
 ## Capability limits
 
 | Capability                      | Status                                                       |
 | ------------------------------- | ------------------------------------------------------------ |
 | Official frontend templates     | Vite + React only (`vite-react`)                             |
-| `ctg zk build`             | **Dev** ceremony by default; `ctg zk import-ceremony` imports an audited one and lifts the mainnet block |
-| `ctg zk invoke --embed-vk` | Supported — calls `verify_proof_embedded` (needs `zk build --embed-vk`) |
-| Browser `invoke` via wallet     | **Single-invoker only** until v1.0                           |
+| `ctg zk build`                  | **Dev** ceremony by default; `ctg zk import-ceremony` imports an MPC ceremony and lifts the mainnet block |
+| `ctg zk invoke --embed-vk`      | Supported — calls `verify_proof_embedded` (needs `zk build --embed-vk` **and** new verifier code on chain) |
+| ZK network requirement          | Protocol **≥ 27** (checked via RPC `getNetwork` before verifier deploy / `zk invoke`) |
+| Browser `invoke` via wallet     | **Single-invoker only**                                      |
 | Multi-signer / `signAuthEntry`  | Application code → `CAATINGA_MULTI_AUTH_REQUIRED`            |
 | Production ZK (MPC ceremony)    | `ctg zk import-ceremony` imports an external ceremony; running it is out of scope |
 
@@ -51,14 +55,10 @@ npx ctg build counter                              # compile WASM
 npx ctg deploy counter --network testnet --source alice  # deploy + auto-generate bindings
 npx ctg invoke counter.increment --network testnet --source alice
 npx ctg read counter.get --network testnet         # read-only, no signing
-npx ctg status --network testnet                   # deployed? bindings fresh?
+npx ctg status --network testnet                   # deployed? bindings fresh? ZK drift?
 ```
 
-**Verify environment on a fresh machine:**
-
-```bash
-npx ctg doctor  # checks Rust, wasm32v1-none, Stellar CLI, identity
-```
+Every command logs the resolved network and its origin first (`Network: testnet (config)` / `Network: mainnet (flag)`). An empty `--network ""` fails with `CAATINGA_NETWORK_NOT_FOUND` instead of falling back to `defaultNetwork`.
 
 **Multi-contract graph deploy (with postDeploy hooks and frontend env sync):**
 
@@ -68,10 +68,10 @@ npx ctg deploy --network testnet --source alice    # deploy all, wire, sync-env
 
 **Contract upgrade — choose strategy by contract design:**
 
-| Strategy     | Command                     | On-chain effect                                                              | `contractId`  |
-| ------------ | --------------------------- | ---------------------------------------------------------------------------- | ------------- |
-| **In-place** | `ctg upgrade`          | Auto-build, upload WASM, invoke `upgrade --new_wasm_hash` on existing instance | **Preserved** |
-| **Redeploy** | `ctg deploy --upgrade` | Deploy new instance (`--upgrade` implies `--force` + upgrade history)        | **New ID**    |
+| Strategy     | Command                | On-chain effect                                                                 | `contractId`  |
+| ------------ | ---------------------- | ------------------------------------------------------------------------------- | ------------- |
+| **In-place** | `ctg upgrade`          | Auto-build, upload WASM, invoke `upgrade --new_wasm_hash` on existing instance  | **Preserved** |
+| **Redeploy** | `ctg deploy --upgrade` | Deploy new instance (`--upgrade` implies `--force` + upgrade history)           | **New ID**    |
 
 ```bash
 # In-place — contract must expose admin-gated upgrade(new_wasm_hash) (NOT the default counter template)
@@ -84,11 +84,13 @@ npx ctg build counter
 npx ctg deploy counter --upgrade --network testnet --source alice           # auto-generate bindings unless --no-generate
 ```
 
-In-place: requires deployed artifact + admin `--source`. Builds by default (`--no-build` to skip). Runs `stellar contract upload` then `stellar contract invoke … upgrade --new_wasm_hash <hash>`. Updates `caatinga.artifacts.json` with `upgradeStrategy: "in-place"` and `history[].upgradeType: "in-place"`. Does **not** auto-run `wire`, `--generate`, or `--sync-env` (unlike full graph deploy).
+In-place: requires deployed artifact + admin `--source`. Builds by default (`--no-build` to skip). Runs `stellar contract upload` (WASM hash read from stdout) then `stellar contract invoke … upgrade --new_wasm_hash <hash>`. Updates `caatinga.artifacts.json` with `upgradeStrategy: "in-place"` and `history[].upgradeType: "in-place"`. Does **not** auto-run `wire`; `--generate` / `--sync-env` are opt-in.
 
 Redeploy: `deploy --upgrade` records prior `contractId` in history (`upgradeType: "new-contract"`). Single-contract deploy auto-generates bindings; it does **not** auto `sync-env` (only full graph deploy does, and only when `frontend.envFile` is set).
 
-**Vite / `react-vite-counter`:** the default template imports `caatinga.artifacts.json` directly (no `frontend.envFile`). After upgrade or redeploy, commit the updated artifacts — `--sync-env` applies only when `frontend.env` is configured. Use `--generate` after in-place upgrade when the contract interface changed; redeploy auto-generates unless `--no-generate`. In-place WASM rollback via `ctg rollback` is not supported yet.
+**Vite / `react-vite-counter`:** the template imports `caatinga.artifacts.json` directly for contract IDs. Its `frontend.env` only syncs `VITE_CAATINGA_NETWORK`, `VITE_CAATINGA_RPC_URL` and `VITE_CAATINGA_NETWORK_PASSPHRASE` into `.env.local` (read by `src/network.ts`, defaulting to testnet). After upgrade or redeploy, commit the updated artifacts. Use `--generate` after in-place upgrade when the contract interface changed. In-place WASM rollback via `ctg rollback` is not supported (rollback is logical, redeploy history only).
+
+**Mainnet guardrail:** any network named `mainnet` **or** using the public passphrase always requires confirmation for transactions (`deploy`, `upgrade`, `invoke`, `wire`, `rollback`, `regression`, `zk invoke`): interactive prompt, `--yes`, or `CAATINGA_ASSUME_YES=true`; otherwise `CAATINGA_MAINNET_CONFIRMATION_REQUIRED`. Other networks opt in with `requireConfirmation: true`. On mainnet, `read` / `smoke` never fall back to `alice` (pass `--source` or `CAATINGA_SOURCE`), and Caatinga always passes explicit `--rpc-url` / `--network-passphrase` from config.
 
 ---
 
@@ -96,94 +98,106 @@ Redeploy: `deploy --upgrade` records prior `contractId` in history (`upgradeType
 
 | Package                                | Role                                                                  | Browser-safe         | Install command                |
 | -------------------------------------- | --------------------------------------------------------------------- | -------------------- | ------------------------------ |
-| `@caatinga/cli`                        | CLI binary (`caatinga` / `ctg`)                                       | No                   | `npm install -g @caatinga/cli` |
+| `@caatinga/cli`                        | CLI binary (`ctg`, legacy `caatinga`)                                 | No                   | `npm install -g @caatinga/cli` |
 | `@caatinga/core`                       | Config loading, artifact I/O, Stellar CLI orchestration, shell layer  | No (use `./browser`) | — (dep of cli)                 |
 | `@caatinga/core/browser`               | Errors + artifact types only; excludes Node-only modules              | Yes                  | — (dep of client)              |
+| `@caatinga/core/runtime/requirements`  | Dependency-free toolchain constants (`NODE_MIN_MAJOR`, `RUST_MIN_VERSION`, `RUST_BLOCKED_VERSIONS`) | Yes | (subpath of core) |
 | `@caatinga/client`                     | `createCaatingaClient`, wallet session, invoke/read/simulate/buildXdr | Yes                  | `npm install @caatinga/client` |
 | `@caatinga/client/react`               | `WalletProvider` + `useWallet` (React >=18 optional peer)             | Yes                  | (subpath of client)            |
-| `@caatinga/client/vite`                | SWK bundler helpers: `walletStubViteAliases`, `walletStubOverrides`   | Yes                  | (subpath of client)            |
+| `@caatinga/client/vite`                | SWK bundler helpers: `walletStubViteAliases`, `walletStubOverrides`, `walletStubPnpmWorkspaceYaml` | Yes | (subpath of client) |
 | `@caatinga/client/freighter`           | Freighter wallet adapter                                              | Yes                  | (subpath of client)            |
 | `@caatinga/client/stellar-wallets-kit` | Multi-wallet adapter (Freighter, xBull, etc.)                         | Yes                  | (subpath of client)            |
-| `@caatinga/zk`                         | ZK proof serialization, Circom Groth16 helpers                        | No (use `./browser`) | — (dep of cli)                 |
+| `@caatinga/zk`                         | ZK proof serialization, Circom Groth16 helpers, artifact paths        | No (use `./browser`) | — (dep of cli)                 |
 | `@caatinga/zk/browser`                 | Browser ZK binding helpers                                            | Yes                  | (subpath of zk)                |
 
 ---
 
 ## 3. CLI Command Reference
 
+`-n, --network <name>` and `-s, --source <alias>` are the short forms everywhere. Commands that submit transactions also accept `-y, --yes` (mainnet confirmation).
+
 ### Setup & Scaffold
 
-| Command                  | Purpose                                                          | Flags                                                                       |
-| ------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| `ctg init <dir>`    | Scaffold project from template (default: react-vite-counter)     | `-t`, `--minimal`, `--empty`                                                |
-| `ctg zk init [dir]` | Scaffold ZK project (zk-starter)                                 | `--minimal`                                                                 |
+| Command               | Purpose                                                          | Flags                                       |
+| --------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| `ctg init <dir>`      | Scaffold project from template (default: react-vite-counter)     | `-t, --template`, `--minimal`, `--empty`    |
+| `ctg zk init [dir]`   | Scaffold ZK project (zk-starter), or add ZK to an existing project | `-t, --template`, `--minimal`, `--force`  |
+| `ctg version`         | Print CLI version + npm dist-tag note                            | —                                           |
+
+`ctg zk init` inside an existing project copies `circuits/` and `contracts/verifier`, merges the `verifier` entry (with `deployArgs: { admin: "${source.address}" }`) into `caatinga.config.ts`, and works even when `contracts: {}` is empty.
 
 ### Build & Deploy
 
-| Command                        | Purpose                                                                  | Flags                                                                                                                                                                                    |
-| ------------------------------ | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ctg build [contract]`    | Compile WASM with `stellar contract build`. Omit name = build all        | —                                                                                                                                                                                        |
-| `ctg deploy [contract]`   | Deploy, record artifacts, auto-generate bindings. Omit name = full graph | `--network`, `--source`, `--force`, `--upgrade`, `--if-changed`, `--no-deps`, `--verify-deps`, `--no-stale-check`, `--no-generate`, `--no-wire`, `--no-sync-env`, `--allow-dev-ceremony` |
-| `ctg upgrade <contract>`  | In-place WASM upgrade (auto-build, upload, invoke `upgrade --new_wasm_hash`) | `--network`, `--source` (required), `--if-changed`, `--expected-hash`, `--no-build`, `--generate`, `--sync-env`                                                                      |
-| `ctg wire`                | Run `postDeploy` + `postDeployRead` hooks after deploy                   | `--network`, `--source`                                                                                                                                                                  |
-| `ctg sync-env`            | Write `frontend.envFile` from artifacts                                  | `--network`                                                                                                                                                                              |
-| `ctg generate [contract]` | (Re)generate TypeScript bindings. Omit name = all deployed               | `--network`, `--strict-network`                                                                                                                                                          |
-| `ctg smoke`               | Run configured read-only smoke checks with expect DSL                    | `--network`, `--source`                                                                                                                                                                  |
-| `ctg regression`          | Recipe: test → build → deploy --if-changed → generate → smoke            | `--network`, `--source`, `--skip-*`                                                                                                                                                      |
-| `ctg ci run`              | CI helper: doctor → smoke                                                | `--network`, `--source`, `--strict`, `--skip-smoke`                                                                                                                                      |
-| `ctg identity export`     | Export Stellar CLI config as base64 tarball on stdout                    | `--path`                                                                                                                                                                                 |
-| `ctg identity import`     | Import base64 tarball file into Stellar CLI config                       | `[archive-file]`, `--path`                                                                                                                                                               |
+| Command                      | Purpose                                                                  | Flags                                                                                                                                                                                    |
+| ---------------------------- | ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ctg build [contract]`       | Compile WASM with `stellar contract build`. Omit name = build all        | —                                                                                                                                                                                        |
+| `ctg deploy [contract]`      | Deploy, record artifacts, auto-generate bindings. Omit name = full graph | `--network`, `--source` (required), `--yes`, `--force`, `--upgrade`, `--if-changed`, `--dry-run`, `--no-deps`, `--verify-deps`, `--no-stale-check`, `--no-generate`, `--no-wire`, `--no-sync-env`, `--allow-dev-ceremony` |
+| `ctg upgrade <contract>`     | In-place WASM upgrade (auto-build, upload, invoke `upgrade --new_wasm_hash`) | `--network`, `--source` (required), `--yes`, `--if-changed`, `--expected-hash`, `--no-build`, `--generate`, `--sync-env`                                                             |
+| `ctg wire`                   | Run `postDeploy` + `postDeployRead` hooks (runs with only `postDeployRead` too) | `--network`, `--source` (required), `--yes`                                                                                                                                       |
+| `ctg sync-env`               | Write `frontend.envFile` from artifacts                                  | `--network`                                                                                                                                                                              |
+| `ctg generate [contract]`    | (Re)generate TypeScript bindings. Omit name = all deployed               | `--network`, `--strict-network`                                                                                                                                                          |
+| `ctg smoke`                  | Run configured read-only smoke checks with expect DSL                    | `--network`, `--source`                                                                                                                                                                  |
+| `ctg regression`             | Recipe: test → build → deploy --if-changed → generate → smoke            | `--source` (required), `--network`, `--yes`, `--skip-test`, `--skip-build`, `--skip-deploy`, `--skip-generate`, `--skip-smoke`                                                          |
+| `ctg ci run`                 | CI helper: doctor → smoke (re-runs the installed `ctg`; stops on first failure) | `--network`, `--source`, `--strict`, `--skip-smoke`                                                                                                                               |
+| `ctg identity export`        | Export Stellar CLI config as base64 tarball (stdout = archive only; status on stderr) | `--path`                                                                                                                                                                  |
+| `ctg identity import <file>` | Import base64 tarball file into Stellar CLI config (rejects unsafe archive entries) | `--path`                                                                                                                                                                    |
+
+`identity` default path: `STELLAR_CONFIG_HOME` → `STELLAR_HOME` → `$XDG_CONFIG_HOME/stellar` → `~/.config/stellar` (empty values ignored; `--path` overrides).
 
 ### Diagnostics & Status
 
-| Command           | Purpose                                                             | Flags                                                                                      |
-| ----------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `ctg doctor` | Check Node, Stellar CLI, Rust, config, artifacts, network, identity | `--network`, `--source`, `--all-networks`, `--strict`, `--strict-env`, `--strict-bindings` |
-| `ctg status` | Table of deployed contracts + binding freshness per network         | `--network`, `--json`, `--strict`                                                          |
+| Command      | Purpose                                                             | Flags                                                                                      |
+| ------------ | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `ctg doctor` | Check Node, Stellar CLI, Rust (+ blocked versions), config, artifacts, network (incl. protocol version), identity | `--network`, `--source`, `--all-networks`, `--strict`, `--strict-env`, `--strict-bindings` |
+| `ctg status` | Table of deployed contracts + binding freshness per network, plus ZK circuit drift (built, ceremony type, sources/input/VK changed) | `--network`, `--json`, `--strict`                                     |
 
 ### Invocation
 
-| Command                             | Purpose                                | Flags                                                                         |
-| ----------------------------------- | -------------------------------------- | ----------------------------------------------------------------------------- |
-| `ctg invoke <contract.method>` | Sign + submit a state-changing call    | `--network`, `--source`, `[args...]` (aliases in named args resolved to `G…`) |
-| `ctg read <contract.method>`   | Simulate a read-only call (no signing) | `--network`, `--source`, `--expect`, `--quiet`, `--summary`, `[args...]`      |
+| Command                        | Purpose                                | Flags                                                                                         |
+| ------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `ctg invoke <contract.method>` | Sign + submit a state-changing call    | `--network`, `--source` (required), `--yes`, `--no-resolve-aliases`, `[args...]`              |
+| `ctg read <contract.method>`   | Simulate a read-only call (no signing) | `--network`, `--source`, `--expect`, `--quiet`, `--summary`, `--no-resolve-aliases`, `[args...]` |
+
+`read` / `smoke` `--source` defaults to `CAATINGA_SOURCE`, otherwise `alice` — except on mainnet, where it is required.
 
 ### Artifacts & diagnostics (advanced)
 
-| Command                               | Purpose                                            | Flags                   |
-| ------------------------------------- | -------------------------------------------------- | ----------------------- |
-| `ctg estimate deploy <contract>` | Pre-deploy fee advisory (does not submit)          | `--network`, `--source` |
-| `ctg estimate verify <circuit>`  | CPU/memory budget for on-chain proof verification | `--network`             |
-| `ctg inspect <contract>`         | Compare local artifacts vs on-chain reachability   | `--network`             |
-| `ctg migrate artifacts`          | Upgrade `caatinga.artifacts.json` to schema v2     | —                       |
-| `ctg rollback <contract>`        | Restore a prior contract ID in artifacts (logical) | `--network`             |
+| Command                          | Purpose                                                        | Flags                                 |
+| -------------------------------- | -------------------------------------------------------------- | ------------------------------------- |
+| `ctg estimate deploy <contract>` | Pre-deploy fee advisory: simulates on the selected network (does not submit) | `--network`, `--source` (required) |
+| `ctg estimate verify <circuit>`  | CPU/memory budget for on-chain proof verification (~40.5M + 3.56M per public signal vs 400M instr / 40 MiB limits) | `--network` (also runs protocol pre-flight) |
+| `ctg inspect <contract>`         | Compare local artifacts vs on-chain reachability               | `--network`                           |
+| `ctg migrate artifacts`          | Upgrade `caatinga.artifacts.json` to schema v2                 | —                                     |
+| `ctg rollback <contract>`        | Restore a prior contract ID from history in artifacts (logical) | `--to <contractId>` (required), `--network`, `--yes` |
 
 `ctg deploy --dry-run` is an alias for `ctg estimate deploy`.
 
 ### ZK Commands
 
-| Command                                | Purpose                                            | Flags                        |
-| -------------------------------------- | -------------------------------------------------- | ---------------------------- |
-| `ctg zk build [circuit]`               | Compile Circom + trusted setup                     | `--embed-vk`, `--network`, `--allow-dev-ceremony` |
-| `ctg zk import-ceremony [circuit]`     | Import an external ceremony's artifacts            | `--ceremony <path>` (required), `--source-url`, `--ceremony-name`, `--participants`, `--retrieved-at` |
-| `ctg zk verify-ceremony [circuit]`     | Offline check of an imported ceremony              | — |
-| `ctg zk prove [circuit]`               | Generate `proof.json` + `public.json`              | `--debug`                    |
-| `ctg zk invoke [circuit]`              | Call on-chain `verify_proof` (dynamic VK)          | `--source`, `--network`, `--allow-dev-ceremony` |
-| `ctg zk invoke [circuit] --embed-vk`   | Call `verify_proof_embedded` (baked-in VK)        | `--source`, `--network`      |
+| Command                            | Purpose                                            | Flags                        |
+| ---------------------------------- | -------------------------------------------------- | ---------------------------- |
+| `ctg zk build [circuit]`           | Compile Circom + trusted setup (reuses imported MPC artifacts) | `--embed-vk`, `--network` (target of the mainnet guard; defaults to `defaultNetwork`), `--allow-dev-ceremony` |
+| `ctg zk import-ceremony [circuit]` | Import an external MPC ceremony; pins sha256 of zkey, VK, ptau, r1cs, wasm | `-c, --ceremony <path>` (required), `--source-url`, `--ceremony-name`, `--participants`, `--retrieved-at` |
+| `ctg zk verify-ceremony [circuit]` | Offline check: re-hash pinned artifacts, `snarkjs zkey verify`, VK ⇔ zkey; stamps `verifiedAt` | — |
+| `ctg zk prove [circuit]`           | Generate `proof.json` + `public.json`              | `--debug`                    |
+| `ctg zk invoke [circuit]`          | Call on-chain `verify_proof` (dynamic VK)          | `--source` (required), `--network`, `--yes`, `--allow-dev-ceremony` |
+| `ctg zk invoke [circuit] --embed-vk` | Call `verify_proof_embedded` (baked-in VK)       | `--source`, `--network`      |
 
-Shared ZK flags: `--allow-dev-ceremony` (bypass mainnet guardrails), `--embed-vk`, `--ceremony <path>`.
+**ZK verifier (zk-starter / `ctg zk init`)** has `__constructor(admin: Address)`, `admin()` and admin-gated `upgrade(new_wasm_hash)`; its config entry must have `deployArgs: { admin: "${source.address}" }` (breaking for verifier configs created before 3.13.0). Enabling embedded VK: `ctg zk build --embed-vk` → `ctg build verifier` → `ctg upgrade verifier --source <admin>` (same `contractId`); verifiers without `upgrade()` need one `ctg deploy verifier --upgrade`. On a dev ceremony, re-run `ctg zk prove` after `--embed-vk`.
+
+**ZK mainnet guards:** dev-ceremony artifacts are blocked on mainnet (by name or passphrase) unless `--allow-dev-ceremony`. Imported MPC ceremonies are re-hashed before mainnet `ctg deploy <verifier>` / `ctg zk invoke` → `CAATINGA_ZK_CEREMONY_TAMPERED` on any change; `--allow-dev-ceremony` does not waive it. `circom` binaries are checked against a pinned SHA-256 (`CAATINGA_ZK_CHECKSUM_MISMATCH`); when no release asset is pinned for the platform, an installed `circom` is used (`CAATINGA_CIRCOM` overrides the path).
 
 ### Important Rules
 
 - `--source` must be a **local Stellar CLI identity alias** (e.g. `alice`), never a `G...` address, secret key (`S...`), or seed phrase.
 - `ctg deploy` auto-generates bindings unless `--no-generate` is passed.
-- Full graph deploy (no contract name) auto-runs `wire` + `sync-env` unless `--no-wire` / `--no-sync-env` is passed.
+- Full graph deploy (no contract name) auto-runs `wire` + `sync-env` unless `--no-wire` / `--no-sync-env` is passed. Wiring runs when either `postDeploy` or `postDeployRead` is configured.
 - Transient testnet failures are retried with exponential backoff.
 - `ctg doctor` checks deploy coverage (which contracts are deployed) but **never blocks on it**, even with `--strict`. `--strict` = `--strict-env` + `--strict-bindings` only.
 - `deploy --if-changed` skips unchanged WASM with `[skipped] unchanged`.
 - `ctg upgrade` replaces WASM **in-place** (same `contractId`; auto-builds unless `--no-build`); `deploy --upgrade` redeploys to a **new** instance with history (`--upgrade` implies `--force`).
-- `upgrade --if-changed` skips when local WASM hash matches the artifact (no upload/invoke). Default `react-vite-counter` has no `upgrade()` — use `deploy --upgrade` for that template.
-- `status --strict` exits with code `1` when any **deployed** contract has bindings other than `fresh` (canonical check after `deploy --no-generate`).
+- `upgrade --if-changed` skips when local WASM hash matches the artifact (no upload/invoke). `--expected-hash` fails before upload on mismatch. Default `react-vite-counter` has no `upgrade()` — use `deploy --upgrade` for that template.
+- `status --strict` exits with code `1` when any **deployed** contract has bindings other than `fresh` (stale, missing, or unknown). ZK drift is reported but never fails `--strict`.
 - `ci run --strict` forwards to `doctor` only (`--strict-env` + `--strict-bindings`); it does **not** run `status --strict`.
 - Expect DSL — shared by `postDeploy`, `postDeployRead`, `smoke.reads`, `ctg smoke`, and `read --expect`:
 
@@ -198,7 +212,19 @@ Shared ZK flags: `--allow-dev-ceremony` (bypass mainnet guardrails), `--embed-vk
 | `{ matcher: "maxLength", value: 10 }`           | bounded lists                   | Parsed JSON array length ≤ value                |
 | `{ matcher: "contains", value: "abc" }`         | substring                       | stdout includes value                           |
 | `{ matcher: "matches", value: "^C[A-Z0-9]+$" }` | regex                           | stdout matches pattern                          |
-| `{ matcher: "jsonEquals", value: "[1,2]" }`       | deep JSON                       | Parsed JSON deep-equals value                   |
+| `{ matcher: "jsonEquals", value: "[1,2]" }`     | deep JSON                       | Parsed JSON deep-equals value                   |
+
+### Environment variables
+
+| Variable                      | Effect                                                              |
+| ----------------------------- | ------------------------------------------------------------------- |
+| `CAATINGA_SOURCE`             | Default `--source` for `read` / `smoke`                              |
+| `CAATINGA_ASSUME_YES=true`    | Satisfies the mainnet confirmation (CI); audit log still printed     |
+| `CAATINGA_SKIP_UPDATE_CHECK=1`| Disables the npm dist-tag check in `doctor` / `version`              |
+| `CAATINGA_TEMPLATES_DIR`      | Use custom templates for `init`                                     |
+| `CAATINGA_CIRCOM`             | Path to a `circom` binary for ZK builds                             |
+| `CAATINGA_CI_STELLAR_CONFIG_B64` | Conventional CI secret holding `ctg identity export` output      |
+| `STELLAR_CONFIG_HOME` / `STELLAR_HOME` | Default Stellar config dir for `identity export/import`     |
 
 ---
 
@@ -212,13 +238,14 @@ export default defineConfig({
   defaultNetwork: "testnet", // optional, default "testnet"
 
   contracts: {
+    // required, at least one contract
     counter: {
       path: "./contracts/counter", // required: contract source dir
       wasm: "./contracts/counter/target/wasm32v1-none/release/counter.wasm", // required: compiled WASM
       buildFeatures: ["--no-default-features", "--features", "testnet"], // optional: Cargo features
       dependsOn: ["token"], // optional: contracts deployed first
       deployArgs: {
-        // optional: constructor args; supports placeholders
+        // optional: constructor args (string | number | boolean); supports placeholders
         tokenContractId: "${contracts.token.contractId}",
       },
     },
@@ -227,22 +254,29 @@ export default defineConfig({
   buildRoot: "./contracts", // optional: Cargo workspace root for single stellar contract build
 
   networks: {
+    // required, at least one network
     testnet: {
-      rpcUrl: "https://soroban-testnet.stellar.org", // required
+      rpcUrl: "https://soroban-testnet.stellar.org", // required, URL
       networkPassphrase: "Test SDF Network ; September 2015", // required
+      requireConfirmation: false, // optional; ignored on mainnet (always required there)
+    },
+    mainnet: {
+      rpcUrl: "https://mainnet.sorobanrpc.com",
+      networkPassphrase: "Public Global Stellar Network ; September 2015",
     },
   },
 
   frontend: {
     framework: "vite-react", // optional, default "vite-react"
     bindingsOutput: "./src/contracts/generated", // required if frontend is set
-    envFile: "./frontend/.env.local", // optional: written by sync-env
+    envFile: ".env.local", // optional: written by sync-env / full graph deploy
     env: {
-      // optional: maps to env var names
-      counter: "VITE_COUNTER_ID",
-      "counter.wasmHash": "VITE_COUNTER_WASM_HASH", // .wasmHash suffix
-      rpcUrl: "VITE_RPC_URL",
-      networkPassphrase: "VITE_NETWORK_PASSPHRASE",
+      // optional: source key → env var name
+      network: "VITE_CAATINGA_NETWORK", // resolved network name
+      rpcUrl: "VITE_CAATINGA_RPC_URL",
+      networkPassphrase: "VITE_CAATINGA_NETWORK_PASSPHRASE",
+      counter: "VITE_COUNTER_ID", // contract name → contractId
+      "counter.wasmHash": "VITE_COUNTER_WASM_HASH", // .wasmHash suffix → wasmHash
     },
   },
 
@@ -252,6 +286,7 @@ export default defineConfig({
       contract: "counter",
       method: "initialize",
       args: { owner: "${source.address}" },
+      source: "deployer", // optional per-hook identity alias
       kind: "invoke", // default
       expect: { matcher: "reachable" },
     },
@@ -259,12 +294,12 @@ export default defineConfig({
 
   postDeployRead: [
     // optional: simulate-only hooks (same shape as postDeploy)
-    { contract: "counter", method: "count", kind: "read", expect: { matcher: "reachable" } },
+    { contract: "counter", method: "get", kind: "read", expect: { matcher: "reachable" } },
   ],
 
   smoke: {
     useFreshSymbol: false, // inject ephemeral symbol arg when true
-    reads: [{ contract: "counter", method: "count", expect: { matcher: "reachable" } }],
+    reads: [{ contract: "counter", method: "get", expect: { matcher: "reachable" } }],
   },
 
   zk: {
@@ -272,8 +307,8 @@ export default defineConfig({
     circuits: {
       main: {
         path: "./circuits/main",
-        protocol: "groth16",
-        curve: "bls12381",
+        protocol: "groth16", // only value
+        curve: "bls12381", // only value
         verifierContract: "verifier",
       },
     },
@@ -288,11 +323,12 @@ export default defineConfig({
 | `${contracts.<name>.contractId}` | Deployed contract ID from `caatinga.artifacts.json`            | `${contracts.token.contractId}` |
 | `${source.address}`              | Stellar CLI identity address (`stellar keys address <source>`) | `${source.address}`             |
 
-**Config load-time graph validation (3.7.0):** `loadConfig` fails fast before any command runs:
+**Config load-time graph validation:** `loadConfig` fails fast before any command runs:
 
 - `dependsOn` entries must name configured contracts → `CAATINGA_CONTRACT_DEPENDENCY_NOT_FOUND`
 - Dependency cycles are rejected → `CAATINGA_CONTRACT_DEPENDENCY_CYCLE`
 - Every `${contracts.<name>.contractId}` in `deployArgs` must have `<name>` in `dependsOn` → `CAATINGA_INVALID_CONFIG`
+- `@caatinga/core` missing from `node_modules` → `CAATINGA_DEPENDENCIES_NOT_INSTALLED` (run `npm install`)
 
 **Deploy-time resolution** happens after dependencies deploy:
 
@@ -331,21 +367,22 @@ Deploy arg keys are converted camelCase → snake_case CLI flags (e.g. `tokenCon
 
 ### ContractArtifact fields
 
-| Field                | Type     | Required         | Notes                                      |
-| -------------------- | -------- | ---------------- | ------------------------------------------ |
-| `contractId`         | string   | yes              | On-chain deployed ID                       |
-| `wasmHash`           | string   | yes              | Hash of deployed WASM                      |
-| `deployedAt`         | ISO 8601 | yes              |                                            |
-| `sourcePath`         | string   | yes              |                                            |
-| `wasmPath`           | string   | yes              |                                            |
-| `dependencies`       | string[] | no, default `[]` | Resolved dependency contract names         |
-| `resolvedDeployArgs` | object   | no, default `{}` | Deploy args after placeholder resolution   |
-| `upgradeStrategy`    | string   | no               | `"in-place"` or `"redeploy"`               |
-| `history`            | array    | no               | Prior versions (schema v2); see config doc |
+| Field                | Type     | Required         | Notes                                                         |
+| -------------------- | -------- | ---------------- | ------------------------------------------------------------- |
+| `contractId`         | string   | yes              | On-chain deployed ID                                          |
+| `wasmHash`           | string   | yes              | Hash of deployed WASM                                         |
+| `deployedAt`         | ISO 8601 | yes              |                                                               |
+| `sourcePath`         | string   | yes              |                                                               |
+| `wasmPath`           | string   | yes              |                                                               |
+| `dependencies`       | string[] | no, default `[]` | Resolved dependency contract names                            |
+| `resolvedDeployArgs` | object   | no, default `{}` | Deploy args after placeholder resolution                      |
+| `upgradeStrategy`    | string   | no               | `"in-place"` or `"redeploy"`                                  |
+| `history`            | array    | no               | Prior versions (schema v2)                                    |
+| `metadata`           | object   | no               | `gitCommit`, `rustcVersion`, `caatingaVersion`, `network`, `timestamp`, `checksum` |
 
-History entries include `contractId`, `wasmHash`, `deployedAt`, `supersededAt`, optional `reason`, and optional `upgradeType` (`"in-place"` \| `"new-contract"`).
+History entries include `contractId`, `wasmHash`, `deployedAt`, `supersededAt`, optional `reason` (`"upgrade"` \| `"rollback"` \| `"force-redeploy"`), optional `upgradeType` (`"in-place"` \| `"new-contract"`), and optional `metadata`.
 
-Schema **v2** is current. v1 files are auto-readable. Run `ctg migrate artifacts` to bump version without redeploying.
+Schema **v2** is current; templates and `ctg init` scaffold v2. v1 files are auto-readable. Run `ctg migrate artifacts` to bump version without redeploying. Writes are serialized with a file lock (`CAATINGA_ARTIFACTS_LOCK_TIMEOUT` if another process holds it).
 
 ---
 
@@ -355,8 +392,10 @@ Schema **v2** is current. v1 files are auto-readable. Run `ctg migrate artifacts
 
 ```ts
 import { createCaatingaClient } from "@caatinga/client";
+import { createStellarWalletsKitAdapter } from "@caatinga/client/stellar-wallets-kit";
+import type { CaatingaArtifacts } from "@caatinga/core/browser";
 import * as Counter from "./contracts/generated/counter";
-import artifacts from "../caatinga.artifacts.json";
+import artifactsJson from "../caatinga.artifacts.json";
 
 const client = createCaatingaClient({
   network: {
@@ -364,15 +403,17 @@ const client = createCaatingaClient({
     rpcUrl: "https://soroban-testnet.stellar.org",
     networkPassphrase: "Test SDF Network ; September 2015",
   },
-  artifacts,
-  wallet: myWalletAdapter, // CaatingaWalletAdapter
+  // JSON imports widen `version` to number; the cast restores the artifacts schema type.
+  artifacts: artifactsJson as CaatingaArtifacts,
+  wallet: createStellarWalletsKitAdapter(), // optional: read/simulate work without it
   contracts: {
     counter: {
       binding: Counter, // generated binding (must export `Client`)
       contractId: "C...", // optional: override artifacts lookup
     },
   },
-  walletTimeout: 30_000, // optional: ms timeout for wallet calls
+  walletTimeout: 30_000, // optional: ms timeout for wallet calls (no default)
+  readSourceAccount: "G...", // optional: source for read/simulate without a wallet
 });
 ```
 
@@ -388,6 +429,8 @@ const sim = await client.contract("counter").simulate<number>("get", { debugRaw:
 // State-changing — signs and submits
 const result = await client.contract("counter").invoke<number>("increment");
 // result = { status, contract, method, contractId, transactionHash, result? }
+// status: "built" | "prepared" | "signed" | "submitted" | "pending" | "confirmed" | "failed"
+// (`pending` is NOT success)
 
 // With args
 await client.contract("token").invoke("transfer", { to: addr, amount: 100n });
@@ -396,20 +439,22 @@ await client.contract("token").invoke("transfer", { to: addr, amount: 100n });
 const tx = await client.contract("counter").buildXdr("increment");
 // tx = { unsignedXdr, preparedXdr }
 
-// Debug XDR
-const result = await client.contract("counter").invoke("increment", {
+// Debug / restore
+await client.contract("counter").invoke("increment", {
   debugXdr: true, // includes xdr.unsigned, xdr.prepared, xdr.signed
   debugRaw: true, // includes raw binding output
+  restore: true, // let a compatible binding restore archived state first
 });
 ```
 
 ### Read vs Simulate vs Invoke
 
-| API          | Signs? | Submits? | Returns                                                        |
-| ------------ | ------ | -------- | -------------------------------------------------------------- |
-| `read()`     | No     | No       | Parsed value directly                                          |
-| `simulate()` | No     | No       | `{ status, contractId, result, raw? }`                         |
-| `invoke()`   | Yes    | Yes      | `{ status, contractId, transactionHash, result?, xdr?, raw? }` |
+| API          | Signs? | Submits? | Wallet needed? | Returns                                                        |
+| ------------ | ------ | -------- | -------------- | -------------------------------------------------------------- |
+| `read()`     | No     | No       | No             | Parsed value directly                                          |
+| `simulate()` | No     | No       | No             | `{ status, contractId, result, raw? }`                         |
+| `invoke()`   | Yes    | Yes      | Yes            | `{ status, contractId, transactionHash, result?, xdr?, raw? }` |
+| `buildXdr()` | No     | No       | Yes            | `{ unsignedXdr, preparedXdr }`                                 |
 
 ### Wallet adapter interface
 
@@ -417,6 +462,9 @@ const result = await client.contract("counter").invoke("increment", {
 interface CaatingaWalletAdapter {
   getPublicKey(): Promise<string>;
   signTransaction(input: { xdr: string; networkPassphrase: string }): Promise<string>;
+  // Optional: when provided, invoke refuses to sign on a different network
+  // (CAATINGA_WALLET_NETWORK_MISMATCH). Freighter and Wallets Kit adapters implement it.
+  getNetworkPassphrase?(): Promise<string | undefined>;
 }
 ```
 
@@ -456,30 +504,57 @@ function App() {
 
 ## 7. Error Codes
 
-All errors use `CAATINGA_*` codes. **Automation must key on the code, never on message text.**
+All errors use `CAATINGA_*` codes. **Automation must key on the code, never on message text.** Full catalog with fixes: `docs/errors.md`.
 
-### Common CLI errors
+### Config, toolchain & shell
 
-| Code                               | Trigger                                 |
-| ---------------------------------- | --------------------------------------- |
-| `CAATINGA_CONFIG_NOT_FOUND`        | `caatinga.config.ts` not found          |
-| `CAATINGA_INVALID_CONFIG`          | Config failed validation                |
-| `CAATINGA_STELLAR_CLI_NOT_FOUND`   | `stellar` binary not in PATH            |
-| `CAATINGA_BUILD_FAILED`            | Contract build failed (Cargo error)     |
-| `CAATINGA_DEPLOY_FAILED`           | Deploy failed (Stellar CLI error)       |
-| `CAATINGA_UPLOAD_FAILED`           | WASM upload failed (`ctg upgrade`) |
-| `CAATINGA_WASM_HASH_NOT_FOUND`     | Upload output missing WASM hash         |
-| `CAATINGA_BINDINGS_FAILED`         | Binding generation failed               |
-| `CAATINGA_INVOKE_FAILED`           | Contract invoke failed                  |
-| `CAATINGA_CONTRACT_NOT_FOUND`      | Unknown contract name in config         |
-| `CAATINGA_NETWORK_NOT_FOUND`       | Unknown `--network` value               |
-| `CAATINGA_ARTIFACT_NOT_FOUND`      | Missing artifacts file or record        |
-| `CAATINGA_SOURCE_ACCOUNT_REQUIRED` | `--source` omitted                      |
-| `CAATINGA_SOURCE_IS_SECRET_KEY`    | `S...` passed as `--source`             |
-| `CAATINGA_SOURCE_IS_SEED_PHRASE`   | Seed phrase passed as `--source`        |
-| `CAATINGA_SOURCE_IS_PUBLIC_KEY`    | `G...` address passed as `--source`     |
-| `CAATINGA_INVOKE_TARGET_INVALID`   | Target not in `contract.method` format  |
-| `CAATINGA_UNSUPPORTED_CLI_VERSION` | Stellar CLI below hard floor (23.0.0)   |
+| Code                                        | Trigger                                                   |
+| ------------------------------------------- | --------------------------------------------------------- |
+| `CAATINGA_CONFIG_NOT_FOUND`                 | `caatinga.config.ts` not found                            |
+| `CAATINGA_DEPENDENCIES_NOT_INSTALLED`       | Config imports `@caatinga/core` but `npm install` not run |
+| `CAATINGA_INVALID_CONFIG`                   | Config failed validation                                  |
+| `CAATINGA_STELLAR_CLI_NOT_FOUND`            | `stellar` binary not in PATH                              |
+| `CAATINGA_STELLAR_CLI_VERSION_PARSE_FAILED` | `stellar --version` output unparseable                    |
+| `CAATINGA_UNSUPPORTED_CLI_VERSION`          | Stellar CLI below hard floor (23.0.0)                     |
+| `CAATINGA_STELLAR_SDK_VERSION_PARSE_FAILED` | SDK version unparseable                                   |
+| `CAATINGA_UNSUPPORTED_SDK_VERSION`          | `@stellar/stellar-sdk` below 16.0.1                       |
+| `CAATINGA_RUST_NOT_FOUND`                   | `rustc` not installed / not in PATH                       |
+| `CAATINGA_RUST_TARGET_NOT_FOUND`            | Build failed because the `wasm32v1-none` target is missing |
+| `CAATINGA_COMMAND_FAILED`                   | Subprocess exited non-zero                                |
+| `CAATINGA_COMMAND_TIMEOUT`                  | Subprocess exceeded its timeout and was killed            |
+| `CAATINGA_UNEXPECTED_ERROR`                 | Unclassified failure                                      |
+
+### Build, deploy & artifacts
+
+| Code                                 | Trigger                                              |
+| ------------------------------------ | ---------------------------------------------------- |
+| `CAATINGA_BUILD_FAILED`              | Contract build failed (Cargo error)                  |
+| `CAATINGA_DEPLOY_FAILED`             | Deploy failed (Stellar CLI error)                    |
+| `CAATINGA_UPLOAD_FAILED`             | WASM upload failed (`ctg upgrade`)                   |
+| `CAATINGA_WASM_HASH_NOT_FOUND`       | Upload output missing WASM hash                      |
+| `CAATINGA_CONTRACT_ID_NOT_FOUND`     | Deploy output missing contract ID                    |
+| `CAATINGA_BINDINGS_FAILED`           | Binding generation failed                            |
+| `CAATINGA_INVOKE_FAILED`             | Contract invoke failed                               |
+| `CAATINGA_CONTRACT_NOT_FOUND`        | Unknown contract name in config                      |
+| `CAATINGA_NETWORK_NOT_FOUND`         | Unknown or empty `--network` value                   |
+| `CAATINGA_ARTIFACT_NOT_FOUND`        | Missing artifacts file or record                     |
+| `CAATINGA_ARTIFACT_INVALID`          | Malformed artifacts JSON / unsupported version       |
+| `CAATINGA_ARTIFACTS_LOCK_TIMEOUT`    | Timed out waiting for the artifacts file lock        |
+| `CAATINGA_ROLLBACK_TARGET_NOT_FOUND` | `rollback --to` ID not in history                    |
+| `CAATINGA_ESTIMATE_FAILED`           | Deploy fee estimate could not be built or simulated  |
+| `CAATINGA_DOCTOR_PARTIAL_DEPLOY`     | Doctor found a partially deployed graph (advisory)   |
+| `CAATINGA_MAINNET_CONFIRMATION_REQUIRED` | Mainnet tx without prompt, `--yes` or `CAATINGA_ASSUME_YES=true` |
+
+### Source account
+
+| Code                               | Trigger                                    |
+| ---------------------------------- | ------------------------------------------ |
+| `CAATINGA_SOURCE_ACCOUNT_REQUIRED` | `--source` omitted (always required on mainnet) |
+| `CAATINGA_SOURCE_IS_SECRET_KEY`    | `S...` passed as `--source`                |
+| `CAATINGA_SOURCE_IS_SEED_PHRASE`   | Seed phrase passed as `--source`           |
+| `CAATINGA_SOURCE_IS_PUBLIC_KEY`    | `G...` address passed as `--source`        |
+| `CAATINGA_UNSAFE_SOURCE_ACCOUNT`   | Other unsafe / malformed `--source` shape  |
+| `CAATINGA_INVOKE_TARGET_INVALID`   | Target not in `contract.method` format     |
 
 ### Multi-contract / dependency errors
 
@@ -488,6 +563,7 @@ All errors use `CAATINGA_*` codes. **Automation must key on the code, never on m
 | `CAATINGA_CONTRACT_DEPENDENCY_NOT_FOUND`          | `dependsOn` references unknown contract                    |
 | `CAATINGA_CONTRACT_DEPENDENCY_CYCLE`              | Circular dependency detected                               |
 | `CAATINGA_CONTRACT_DEPENDENCY_ARTIFACT_NOT_FOUND` | Dependency not deployed yet                                |
+| `CAATINGA_DEPENDENCY_CONTRACT_NOT_FOUND`          | Dependency contract ID not on chain (`--verify-deps`, `inspect`) |
 | `CAATINGA_DEPLOY_ARG_PLACEHOLDER_INVALID`         | Malformed `${...}` placeholder                             |
 | `CAATINGA_DEPLOY_ARG_PLACEHOLDER_UNRESOLVED`      | Placeholder not resolved at deploy time                    |
 | `CAATINGA_SOURCE_ADDRESS_UNRESOLVED`              | `${source.address}` used without `--source`                |
@@ -495,29 +571,53 @@ All errors use `CAATINGA_*` codes. **Automation must key on the code, never on m
 | `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`               | CLI alias in method arg could not be resolved              |
 | `CAATINGA_NETWORK_ARTIFACTS_MISSING`              | `generate --strict-network` with no artifacts for network  |
 
+### Templates
+
+| Code                                    | Trigger                                      |
+| --------------------------------------- | -------------------------------------------- |
+| `CAATINGA_TEMPLATE_NOT_FOUND`           | Unknown `--template`                         |
+| `CAATINGA_TEMPLATE_MANIFEST_NOT_FOUND`  | Template missing `caatinga.template.json`    |
+| `CAATINGA_INVALID_TEMPLATE_MANIFEST`    | Manifest failed to parse                     |
+| `CAATINGA_TEMPLATE_INCOMPATIBLE`        | Manifest version / `compatibleCore` mismatch |
+
 ### Client errors
 
-| Code                                   | Trigger                                          |
-| -------------------------------------- | ------------------------------------------------ |
-| `CAATINGA_CONTRACT_ARTIFACT_NOT_FOUND` | Contract not deployed on selected network        |
-| `CAATINGA_BINDING_CLIENT_NOT_FOUND`    | Generated binding missing `Client` export        |
-| `CAATINGA_BINDING_METHOD_NOT_FOUND`    | Method not found in binding                      |
-| `CAATINGA_PLACEHOLDER_BINDING`         | Still using scaffold placeholder; run `generate` |
-| `CAATINGA_WALLET_NOT_CONNECTED`        | `getPublicKey()` rejected                        |
-| `CAATINGA_WALLET_TIMEOUT`              | Wallet call exceeded `walletTimeout`             |
-| `CAATINGA_XDR_BUILD_FAILED`            | Could not build transaction XDR                  |
-| `CAATINGA_XDR_SIGN_FAILED`             | Wallet rejected signing                          |
-| `CAATINGA_XDR_SUBMIT_FAILED`           | RPC rejected submission                          |
-| `CAATINGA_READ_RESULT_MISSING`         | Simulated read returned no result                |
-| `CAATINGA_MULTI_AUTH_REQUIRED`         | Multi-signer needed; not supported until v1.0    |
+| Code                                    | Trigger                                                  |
+| --------------------------------------- | -------------------------------------------------------- |
+| `CAATINGA_CONTRACT_ARTIFACT_NOT_FOUND`  | Contract not deployed on selected network                |
+| `CAATINGA_BINDING_CLIENT_NOT_FOUND`     | Generated binding missing `Client` export                |
+| `CAATINGA_BINDING_METHOD_NOT_FOUND`     | Method not found in binding                              |
+| `CAATINGA_PLACEHOLDER_BINDING`          | Still using scaffold placeholder; run `generate`         |
+| `CAATINGA_WALLET_NOT_CONNECTED`         | No wallet / `getPublicKey()` rejected                    |
+| `CAATINGA_WALLET_TIMEOUT`               | Wallet call exceeded `walletTimeout`                     |
+| `CAATINGA_WALLET_NETWORK_MISMATCH`      | Wallet is on a different network than the app           |
+| `CAATINGA_XDR_BUILD_FAILED`             | Could not build transaction XDR                          |
+| `CAATINGA_XDR_PREPARE_FAILED`           | Binding `prepare()` failed                               |
+| `CAATINGA_SIMULATION_ACCOUNT_NOT_FOUND` | Source account does not exist on the network             |
+| `CAATINGA_SIMULATION_RESOURCE_LIMIT`    | Simulation exceeded a resource limit                     |
+| `CAATINGA_SIMULATION_ENTRY_ARCHIVED`    | Archived state must be restored (`restore: true`)        |
+| `CAATINGA_XDR_SIGN_FAILED`              | Wallet rejected signing                                  |
+| `CAATINGA_XDR_SUBMIT_FAILED`            | RPC rejected submission                                  |
+| `CAATINGA_XDR_RESULT_FAILED`            | Submit returned an unrecognized result shape             |
+| `CAATINGA_READ_RESULT_MISSING`          | Simulated read returned no result                        |
+| `CAATINGA_MULTI_AUTH_REQUIRED`          | Multi-signer needed; application code                    |
 
 ### ZK errors
 
-| Code                               | Trigger                                                          |
-| ---------------------------------- | ---------------------------------------------------------------- |
-| `CAATINGA_ZK_VERIFICATION_FAILED`  | On-chain verify_proof returned false                             |
-| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED` | Dev ceremony artifacts on mainnet without `--allow-dev-ceremony` |
-| `CAATINGA_ZK_CEREMONY_TAMPERED` | Imported ceremony artifacts changed since import or fail `ctg zk verify-ceremony` |
+| Code                                        | Trigger                                                          |
+| ------------------------------------------- | ---------------------------------------------------------------- |
+| `CAATINGA_ZK_VERIFICATION_FAILED`           | On-chain `verify_proof` returned false                           |
+| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED`          | Dev ceremony artifacts on mainnet without `--allow-dev-ceremony` |
+| `CAATINGA_ZK_CEREMONY_TAMPERED`             | Imported ceremony artifacts changed since import or fail `zk verify-ceremony` |
+| `CAATINGA_ZK_CEREMONY_INCOMPATIBLE`         | Imported ceremony does not match the circuit (public-signal count, non-bls12381 VK) |
+| `CAATINGA_ZK_PROTOCOL_VERSION_UNSUPPORTED`  | Target network protocol < 27                                     |
+| `CAATINGA_ZK_INPUT_CONTAINS_PUBLIC_SIGNALS` | `circuits/input.json` includes a derived/public signal          |
+| `CAATINGA_ZK_EMBED_VK_UNSUPPORTED`          | `--embed-vk` with placeholder `vk.rs` or a verifier deployed before it |
+| `CAATINGA_ZK_VK_REQUIRED`                   | ZK operation started without a verification key                  |
+| `CAATINGA_ZK_INVOKE_FAILED`                 | Verifier invocation failed                                       |
+| `CAATINGA_ZK_DOWNLOAD_FAILED`               | ZK tool/artifact download failed                                 |
+| `CAATINGA_ZK_UNSUPPORTED_PLATFORM`          | No ZK tool build for this platform                               |
+| `CAATINGA_ZK_CHECKSUM_MISMATCH`             | `circom` binary failed its pinned SHA-256                        |
 
 ### Stellar CLI warnings (advisory, non-fatal)
 
@@ -533,37 +633,40 @@ All errors use `CAATINGA_*` codes. **Automation must key on the code, never on m
 1. **`--source` must be a CLI identity alias** — never a `G...`, `S...`, or seed phrase.
 2. **Deploy auto-generates bindings** — pass `--no-generate` to skip in CI.
 3. **Full graph deploy auto-runs `wire` + `sync-env`** — pass `--no-wire` / `--no-sync-env` to skip.
-4. **Browser invoke is single-invoker only until v1.0** — multi-signer (`signAuthEntry`) is application code and throws `CAATINGA_MULTI_AUTH_REQUIRED`.
-5. **ZK on mainnet is blocked by default** — dev ceremony artifacts require `--allow-dev-ceremony` (not for production).
-6. **Fresh machine** — Install Node 22+, Rust + Stellar CLI manually, then `ctg doctor`.
+4. **Browser invoke is single-invoker only** — multi-signer (`signAuthEntry`) is application code and throws `CAATINGA_MULTI_AUTH_REQUIRED`.
+5. **ZK on mainnet is blocked by default** — dev ceremony artifacts require `--allow-dev-ceremony` (not for production); use `ctg zk import-ceremony` + `ctg zk verify-ceremony` instead.
+6. **Fresh machine** — Install Node 22+, Rust 1.91.1+ and Stellar CLI manually, then `ctg doctor`.
 7. **Errors are public API** — automation must parse `CAATINGA_*` codes, not message text.
-8. **`read()` vs `invoke()`** — `read` = simulate (no sign), `invoke` = sign + submit.
+8. **`read()` vs `invoke()`** — `read` = simulate (no sign, no wallet needed), `invoke` = sign + submit.
 9. **Wallet adapters must reject on dismissal** — never leave promise pending.
-10. **`caatinga.artifacts.json` is git-versioned** — the artifacts file stays in your repo even if you stop using Caatinga.
+10. **`caatinga.artifacts.json` is git-versioned** — commit it after deploy; it stays in your repo even if you stop using Caatinga.
 11. **Binding freshness** is tracked by `.caatinga-bindings.json` marker. States: `fresh`, `stale`, `missing`, `unknown`.
 12. **`ctg doctor` deploy coverage is advisory** — never blocks exit code.
-13. **Stellar CLI compatibility** — hard floor 23.0.0, last tested 27.0.0. Newer versions produce advisory warnings only.
+13. **Stellar CLI compatibility** — hard floor 23.0.0, last tested 28.0.0. Newer versions produce advisory warnings only.
 14. **`buildRoot`** — when set, a single `stellar contract build` runs from the Cargo workspace root instead of per-contract builds.
 15. **`buildFeatures`** — passed directly to `stellar contract build` as CLI args. Combine with `--no-default-features` to override defaults. Warning when used with `buildRoot`.
-16. **`postDeploy` source override** — per-hook `source` is validated via `assertSafeSourceAccount` (rejects `S...`, `G...`, seed phrases).
+16. **`postDeploy` source override** — per-hook `source` is validated (rejects `S...`, `G...`, seed phrases).
 17. **`postDeploy` expect** — stdout verified with string equality or structural matchers. Use `postDeployRead` or `kind: "read"` for simulate-only hooks. Also applies to `ctg smoke` and `read --expect`.
-18. **`frontend.env` suffixes** — env map keys support `.contractId` (default), `.wasmHash`, `.deployedAt`, `.wasmPath` suffixes for artifact field sync.
-19. **`doctor --strict`** — blocks on env drift (`--strict-env`) and stale bindings (`--strict-bindings`) only; deploy coverage and WASM drift stay advisory.
+18. **`frontend.env` keys** — `network`, `rpcUrl`, `networkPassphrase`, `<contract>` (→ `contractId`) and `<contract>.wasmHash`. No other suffixes.
+19. **`doctor --strict`** — blocks on env drift (`--strict-env`) and non-fresh bindings (`--strict-bindings`) only; deploy coverage, WASM drift and protocol version stay advisory.
 20. **`ctg regression`** — local recipe mirroring CI: test → build → deploy --if-changed → generate → smoke.
-21. **Alias resolution** — method args may use `${source.address}` or CLI aliases (≥3 chars); prefer placeholders in config.
-22. **`identity export/import`** — base64 tarball for `CAATINGA_CI_STELLAR_CONFIG_B64`; import reads a base64 text file path.
-23. **Config graph validation (3.7.0)** — `${contracts.*.contractId}` placeholders in `deployArgs` must be listed in `dependsOn`; validated at config load, not only at deploy.
-24. **`ctg upgrade` vs `deploy --upgrade`** — in-place preserves `contractId`, auto-builds, invokes `upgrade --new_wasm_hash`, records WASM history; redeploy (`--upgrade` = `--force` + history) creates a new instance with `upgradeType: "new-contract"`. Vite templates that import artifacts directly need no `--sync-env` after upgrade.
+21. **Alias resolution** — method args may use `${source.address}` or CLI aliases (≥3 chars). For a plain `String` arg that collides with an alias, escape with a leading backslash (`\Dione`) or pass `--no-resolve-aliases`.
+22. **`identity export/import`** — base64 tarball for `CAATINGA_CI_STELLAR_CONFIG_B64`; `ctg identity export > id.b64` round-trips through `ctg identity import id.b64`.
+23. **Config graph validation** — `${contracts.*.contractId}` placeholders in `deployArgs` must be listed in `dependsOn`; validated at config load, not only at deploy.
+24. **`ctg upgrade` vs `deploy --upgrade`** — in-place preserves `contractId`, auto-builds, invokes `upgrade --new_wasm_hash`, records WASM history; redeploy (`--upgrade` = `--force` + history) creates a new instance with `upgradeType: "new-contract"`.
 25. **`read --summary` / `--quiet`** — compact output for large array payloads on shared testnet state.
+26. **Mainnet** — always confirmation (`--yes` / `CAATINGA_ASSUME_YES=true` in CI), never implicit `alice`, always the configured RPC; detected by name `mainnet` or by the public passphrase.
+27. **ZK verifier needs an admin** — `deployArgs: { admin: "${source.address}" }` on the `verifier` entry (required since 3.13.0).
+28. **Template install overrides** — browser templates pin `ws`, `uuid`, `zod ^4.6.6` and wallet stubs in `overrides`; keep them, or `npm audit` reports high/critical findings. Source of truth: `walletStubOverrides()` in `@caatinga/client/vite`.
 
 ---
 
 ## 9. Templates
 
-| Template                       | Command                  | Description                                    |
-| ------------------------------ | ------------------------ | ---------------------------------------------- |
-| `react-vite-counter` (default) | `ctg init <dir>`    | Vite + React + counter contract + wallet stubs |
-| `zk-starter`                   | `ctg zk init <dir>` | Circom multiplier circuit + Groth16 verifier   |
+| Template                       | Command             | Description                                    |
+| ------------------------------ | ------------------- | ---------------------------------------------- |
+| `react-vite-counter` (default) | `ctg init <dir>`    | Vite + React + counter contract + wallet stubs; `testnet` + `mainnet` networks; `VITE_CAATINGA_*` env |
+| `zk-starter`                   | `ctg zk init <dir>` | Circom multiplier circuit + upgradeable Groth16 verifier (admin + `upgrade`); `testnet` + `mainnet` |
 
 Minimal scaffolds (CLI-only, no frontend):
 
@@ -572,16 +675,18 @@ ctg init <dir> --minimal     # Soroban contract stub
 ctg zk init <dir> --minimal  # ZK-only with empty starter circuit
 ```
 
+Templates and scaffolds declare `rust-version = "1.91.1"` and start on artifacts schema v2.
+
 ---
 
 ## 10. Binding Freshness
 
-| State     | Meaning                                           | Fix                                        |
-| --------- | ------------------------------------------------- | ------------------------------------------ |
-| `fresh`   | Bindings match deployed `contractId` + `wasmHash` | —                                          |
+| State     | Meaning                                           | Fix                                   |
+| --------- | ------------------------------------------------- | ------------------------------------- |
+| `fresh`   | Bindings match deployed `contractId` + `wasmHash` | —                                     |
 | `stale`   | Contract redeployed since last generate           | `ctg generate <name> --network <net>` |
 | `missing` | No bindings on disk                               | `ctg generate`                        |
-| `unknown` | Bindings exist but predate freshness tracking     | Regenerate once                            |
+| `unknown` | Bindings exist but predate freshness tracking     | Regenerate once                       |
 
 Freshness tracked via `.caatinga-bindings.json` marker next to each generated binding package.
 
@@ -592,7 +697,8 @@ Freshness tracked via `.caatinga-bindings.json` marker next to each generated bi
 ```
 my-dapp/
 ├── caatinga.config.ts           # Config: contracts, networks, frontend
-├── caatinga.artifacts.json      # Deployed contract IDs per network
+├── caatinga.artifacts.json      # Deployed contract IDs per network (commit it)
+├── .env.local                   # VITE_CAATINGA_* written by deploy / sync-env
 ├── contracts/
 │   └── counter/                 # Soroban Rust contract
 │       ├── Cargo.toml
@@ -603,6 +709,8 @@ my-dapp/
 │   │       ├── src/index.ts
 │   │       └── .caatinga-bindings.json  # freshness marker
 │   ├── caatinga.ts              # Client wiring (static imports)
+│   ├── network.ts               # Reads VITE_CAATINGA_* (defaults to testnet)
+│   ├── wallet.ts                # Wallet adapter
 │   └── App.tsx
 └── package.json
 ```
@@ -617,23 +725,26 @@ my-dapp/
 2. Order: `build` → `deploy` (or `upgrade` for in-place WASM — auto-builds) → (`generate` after in-place upgrade when ABI changed, or if deploy used `--no-generate`) → `invoke` / browser client.
 3. Parse **`CAATINGA_*` error codes**, never message text.
 4. `--source` = Stellar CLI identity alias only (`alice`), never `G...` / `S...` / seed phrase.
-5. Browser wallet flows: single-invoker until v1.0.
+5. Browser wallet flows: single-invoker only.
+6. Never edit generated bindings or `caatinga.artifacts.json` by hand.
 
-Optional [stellar-build](https://github.com/kaankacar/stellar-build) agents drive Caatinga commands from Claude Code or Codex — see [Integration guide](./tutorials/integration-guide.md).
+Optional [stellar-build](https://github.com/kaankacar/stellar-build) agents drive Caatinga commands from Claude Code or Codex — see `docs/tutorials/integration-guide.md`.
 
 ### Working on the **Caatinga monorepo**
 
-| Doc                                   | Use when                                                                |
-| ------------------------------------- | ----------------------------------------------------------------------- |
-| [AGENTS.md](../AGENTS.md)             | Repo layout, build/test commands, version alignment, template overrides |
-| [CONTRIBUTING.md](../CONTRIBUTING.md) | PR expectations, commit style, compatibility contracts                  |
-| [Architecture](./architecture.md)     | Product stance, package layout, data flow                               |
-| [Errors](./errors.md)                 | Full `CAATINGA_*` catalog with fixes                                    |
-| [CLI](./cli.md)                       | Authoritative command reference                                         |
-| [Config](./config.md)                 | `caatinga.config.ts` schema details                                     |
-| [Contract upgrade](./tutorials/contract-upgrade.md) | In-place vs redeploy upgrade strategies                                 |
+| Doc                                    | Use when                                                                |
+| -------------------------------------- | ----------------------------------------------------------------------- |
+| `AGENTS.md`                            | Repo layout, build/test commands, version alignment, template overrides |
+| `CONTRIBUTING.md`                      | PR expectations, commit style, compatibility contracts                  |
+| `docs/architecture.md`                 | Product stance, package layout, data flow                               |
+| `docs/errors.md`                       | Full `CAATINGA_*` catalog with fixes                                    |
+| `docs/cli.md`                          | Authoritative command reference                                         |
+| `docs/config.md`                       | `caatinga.config.ts` schema details                                     |
+| `docs/zk.md`                           | ZK module, ceremony import, embedded VK                                 |
+| `docs/tutorials/contract-upgrade.md`   | In-place vs redeploy upgrade strategies                                 |
+| `packages/cli/CHANGELOG.md`            | Release history                                                         |
 
-Monorepo dev: `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm dev <cli-args>`.
+Monorepo dev: `pnpm install --frozen-lockfile`, `pnpm build`, `pnpm test`, `pnpm typecheck`, `pnpm dev <cli-args>`.
 
 ### Public contracts (do not break without migration note)
 

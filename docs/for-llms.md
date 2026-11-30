@@ -14,8 +14,8 @@ Human docs: [caatinga.xyz](https://caatinga.xyz). Authoritative command/API deta
 | Status            | **v1.0 stable contract** on npm major `3.x`. Pin an exact version for reproducible installs.   |
 | Global install    | `npm install -g @caatinga/cli` (binary `ctg`; `caatinga` is a legacy alias)                    |
 | No global install | `npx ctg <command>` (`caatinga` is a legacy alias)                                             |
-| Reproducible CI   | Pin an exact version (e.g. `@caatinga/cli@3.13.0`), not a floating tag                         |
-| Fresh machine     | Node 22+, then check with `npx ctg doctor`. Install Rust, Stellar CLI manually.                |
+| Reproducible CI   | Pin an exact version (e.g. `@caatinga/cli@3.14.0`), not a floating tag                         |
+| Fresh machine     | Node 22+, Rust 1.91.1+, Stellar CLI (manual install), then `npx ctg doctor`.                   |
 | Stellar CLI       | Hard floor **23.0.0**; last tested **28.0.0**; newer = advisory warning only                   |
 
 See [Public API](./public-api.md) and [Stellar CLI version contract](./stellar-cli-version-contract.md).
@@ -30,6 +30,7 @@ See [Public API](./public-api.md) and [Stellar CLI version contract](./stellar-c
 | Browser `invoke` via wallet    | **Single-invoker only**                                                                                  |
 | Multi-signer / `signAuthEntry` | Application code → `CAATINGA_MULTI_AUTH_REQUIRED`                                                        |
 | Production ZK (MPC ceremony)   | `ctg zk import-ceremony` imports an external ceremony; running it is out of scope                        |
+| ZK network requirement         | Protocol ≥ 27 (pre-flight via RPC `getNetwork` before verifier deploy / `zk invoke`)                     |
 
 ---
 
@@ -90,9 +91,12 @@ Full flags and tables: [CLI](./cli.md) · [Cheatsheet](./cheatsheet.md).
 - `doctor --strict` = `--strict-env` + `--strict-bindings` only; deploy coverage never blocks exit code.
 - `upgrade` = in-place WASM (same `contractId`); `deploy --upgrade` = new instance + history.
 - `status --strict` fails when deployed contracts have bindings other than `fresh`.
+- Mainnet (name `mainnet` or public passphrase): every transaction needs confirmation (prompt, `--yes`, or `CAATINGA_ASSUME_YES=true`); `read` / `smoke` require `--source` (no implicit `alice`).
+- ZK verifier entry needs `deployArgs: { admin: "${source.address}" }` (upgradeable verifier since 3.13.0). Embedded VK: `zk build --embed-vk` → `build verifier` → `upgrade verifier`.
+- Imported ceremonies are hash-pinned; `ctg zk verify-ceremony` checks them offline; tampering → `CAATINGA_ZK_CEREMONY_TAMPERED` on mainnet.
 - Expect DSL (smoke / `read --expect` / postDeploy): `reachable`, `equals`, `contains`, `matches`, `jsonEquals`, `isArray`, `isNull`, `minLength`, `maxLength` — see [CLI](./cli.md).
 
-Core commands: `init`, `zk init`, `build`, `deploy`, `upgrade`, `generate`, `doctor`, `status`, `invoke`, `read`, `smoke`, `regression`, `ci run`, `wire`, `sync-env`, `estimate deploy`, `estimate verify`, `inspect`, `migrate artifacts`, `rollback`, `zk init|build|import-ceremony|verify-ceremony|prove|invoke`. Binary alias: `ctg` ≡ `caatinga`.
+Core commands: `init`, `version`, `zk init`, `build`, `deploy`, `upgrade`, `generate`, `doctor`, `status`, `invoke`, `read`, `smoke`, `regression`, `ci run`, `wire`, `sync-env`, `estimate deploy`, `estimate verify`, `inspect`, `migrate artifacts`, `rollback`, `zk init|build|import-ceremony|verify-ceremony|prove|invoke`. Binary alias: `ctg` ≡ `caatinga`.
 
 ---
 
@@ -121,9 +125,13 @@ export default defineConfig({
   },
   frontend: {
     bindingsOutput: "./src/contracts/generated",
+    envFile: ".env.local", // optional, written by sync-env
+    env: { network: "VITE_CAATINGA_NETWORK", rpcUrl: "VITE_CAATINGA_RPC_URL" }, // optional
   },
 });
 ```
+
+`frontend.env` keys: `network`, `rpcUrl`, `networkPassphrase`, `<contract>` (contractId), `<contract>.wasmHash`. Networks accept `requireConfirmation` (ignored on mainnet, always required there).
 
 Placeholders: `${contracts.<name>.contractId}`, `${source.address}`. Load-time validation requires `dependsOn` for every `${contracts.*.contractId}` in `deployArgs`.
 
@@ -173,17 +181,25 @@ Wallet adapters must **reject on user dismissal**. React: `WalletProvider` / `us
 
 Automation must key on `CAATINGA_*` codes, never message text. Full catalog: [Errors](./errors.md).
 
-| Code                               | Trigger                                    |
-| ---------------------------------- | ------------------------------------------ |
-| `CAATINGA_CONFIG_NOT_FOUND`        | Missing `caatinga.config.ts`               |
-| `CAATINGA_STELLAR_CLI_NOT_FOUND`   | `stellar` not on PATH                      |
-| `CAATINGA_ARTIFACT_NOT_FOUND`      | Missing artifacts / contract record        |
-| `CAATINGA_SOURCE_IS_PUBLIC_KEY`    | `G...` passed as `--source`                |
-| `CAATINGA_SOURCE_IS_SECRET_KEY`    | `S...` passed as `--source`                |
-| `CAATINGA_PLACEHOLDER_BINDING`     | Scaffold bindings still in use             |
-| `CAATINGA_MULTI_AUTH_REQUIRED`     | Multi-signer needed (app-owned)            |
-| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED` | Dev ceremony on mainnet without allow flag |
-| `CAATINGA_UNSUPPORTED_CLI_VERSION` | Stellar CLI below hard floor (23.0.0)      |
+| Code                                        | Trigger                                         |
+| ------------------------------------------- | ----------------------------------------------- |
+| `CAATINGA_CONFIG_NOT_FOUND`                 | Missing `caatinga.config.ts`                    |
+| `CAATINGA_STELLAR_CLI_NOT_FOUND`            | `stellar` not on PATH                           |
+| `CAATINGA_ARTIFACT_NOT_FOUND`               | Missing artifacts / contract record             |
+| `CAATINGA_SOURCE_IS_PUBLIC_KEY`             | `G...` passed as `--source`                     |
+| `CAATINGA_SOURCE_IS_SECRET_KEY`             | `S...` passed as `--source`                     |
+| `CAATINGA_PLACEHOLDER_BINDING`              | Scaffold bindings still in use                  |
+| `CAATINGA_MULTI_AUTH_REQUIRED`              | Multi-signer needed (app-owned)                 |
+| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED`          | Dev ceremony on mainnet without allow flag      |
+| `CAATINGA_UNSUPPORTED_CLI_VERSION`          | Stellar CLI below hard floor (23.0.0)           |
+| `CAATINGA_MAINNET_CONFIRMATION_REQUIRED`    | Mainnet tx without prompt / `--yes`             |
+| `CAATINGA_WALLET_NETWORK_MISMATCH`          | Wallet on a different network than the app      |
+| `CAATINGA_ZK_CEREMONY_TAMPERED`             | Imported ceremony changed since import          |
+| `CAATINGA_ZK_CEREMONY_INCOMPATIBLE`         | Imported ceremony does not match circuit        |
+| `CAATINGA_ZK_PROTOCOL_VERSION_UNSUPPORTED`  | Network protocol < 27                           |
+| `CAATINGA_ZK_INPUT_CONTAINS_PUBLIC_SIGNALS` | `input.json` has a public signal                |
+| `CAATINGA_ZK_EMBED_VK_UNSUPPORTED`          | `--embed-vk` without generated `vk.rs` on chain |
+| `CAATINGA_ZK_CHECKSUM_MISMATCH`             | `circom` binary failed pinned SHA-256           |
 
 Advisory (non-fatal): `STELLAR_CLI_UNTESTED_VERSION`.
 
@@ -207,7 +223,9 @@ Advisory (non-fatal): `STELLAR_CLI_UNTESTED_VERSION`.
 14. **`ctg upgrade` vs `deploy --upgrade`** — in-place preserves `contractId`; redeploy creates a new instance.
 15. **Config graph validation** — `${contracts.*.contractId}` in `deployArgs` must be listed in `dependsOn`.
 16. **`doctor --strict`** — env drift + stale bindings only.
-17. **Alias resolution** — method args may use `${source.address}` or CLI aliases (≥3 chars). Plain `String` args: escape with a leading backslash (`\Dione`) or pass `--no-resolve-aliases`.
+17. **Mainnet guardrail** — always confirmation; `CAATINGA_ASSUME_YES=true` only for CI.
+18. **ZK verifier admin** — `deployArgs: { admin: "${source.address}" }` required.
+19. **Alias resolution** — method args may use `${source.address}` or CLI aliases (≥3 chars). Plain `String` args: escape with a leading backslash (`\Dione`) or pass `--no-resolve-aliases`.
 
 ---
 
