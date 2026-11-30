@@ -1,5 +1,16 @@
 ## Breaking changes policy
 
+## 3.14.1
+
+### Patch Changes
+
+- 38c723b: `ctg zk invoke --help` no longer calls `--embed-vk` "not supported end-to-end yet". The flag works since 3.13.0; the help text now says it calls `verify_proof_embedded` and needs `ctg zk build --embed-vk` plus the rebuilt verifier on chain. Behavior is unchanged.
+- Updated dependencies [a4cc348]
+- Updated dependencies [9fcf754]
+- Updated dependencies [57b232d]
+  - @caatinga/zk@3.14.1
+  - @caatinga/core@3.14.1
+
 ## 3.14.0
 
 ### Patch Changes
