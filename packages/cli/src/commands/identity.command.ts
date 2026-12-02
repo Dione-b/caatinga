@@ -294,16 +294,8 @@ async function untarDirectory(
     chmod: true,
     processUmask: 0o077,
     filter(entryPath, entry) {
-      const type =
-        "type" in entry
-          ? entry.type
-          : entry.isDirectory()
-            ? "Directory"
-            : entry.isFile()
-              ? "File"
-              : "Unsupported";
       try {
-        validateArchiveEntry(entryPath, type, resolvedTarget);
+        validateArchiveEntry(entryPath, entry.type, resolvedTarget);
       } catch (error) {
         validationError = error as Error;
         return false;
