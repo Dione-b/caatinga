@@ -1,5 +1,11 @@
 ## Breaking changes policy
 
+## 3.14.2
+
+### Patch Changes
+
+- @caatinga/core@3.14.2
+
 ## 3.14.1
 
 ### Patch Changes
