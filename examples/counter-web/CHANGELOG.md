@@ -1,5 +1,12 @@
 # counter-web
 
+## 0.0.35
+
+### Patch Changes
+
+- @caatinga/core@3.14.2
+- @caatinga/client@3.14.2
+
 ## 0.0.34
 
 ### Patch Changes
