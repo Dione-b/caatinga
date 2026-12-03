@@ -58,10 +58,17 @@ export async function artifactsDiagnostic(): Promise<Diagnostic> {
     await readArtifacts();
     return { ok: true, label: "caatinga.artifacts.json found" };
   } catch {
+    let fix = `Run ${npxCli("init")}, or restore a valid caatinga.artifacts.json file.`;
+    try {
+      const config = await loadConfig();
+      fix = `Create caatinga.artifacts.json with { "project": ${JSON.stringify(config.project)}, "version": 2, "networks": {} }, then run doctor again.`;
+    } catch {
+      // Keep the scaffolding hint when this is not an existing/configured app.
+    }
     return {
       ok: false,
       label: "caatinga.artifacts.json not found or invalid",
-      fix: `Run ${npxCli("init")}, or restore a valid caatinga.artifacts.json file.`,
+      fix,
     };
   }
 }
