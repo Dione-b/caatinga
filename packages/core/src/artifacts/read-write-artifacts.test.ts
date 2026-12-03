@@ -66,6 +66,36 @@ describe("writeArtifacts and readArtifacts", () => {
     });
   });
 
+  it("explains how to recover from malformed contract identifiers", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
+    await writeFile(
+      path.join(tmpDir, "caatinga.artifacts.json"),
+      JSON.stringify({
+        project: "broken-app",
+        version: 2,
+        networks: {
+          testnet: {
+            contracts: {
+              vault: {
+                contractId: "not-a-contract",
+                wasmHash: "not-a-hash",
+                deployedAt: "2026-01-01T00:00:00.000Z",
+                sourcePath: "contracts/vault",
+                wasmPath: "target/vault.wasm",
+              },
+            },
+          },
+        },
+      }),
+      "utf8",
+    );
+
+    await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+      code: CaatingaErrorCode.ARTIFACT_INVALID,
+      hint: expect.stringContaining("docs/recovery-scenarios.md#malformed-contract-identifiers"),
+    });
+  });
+
   it("accepts dependency metadata in version 1 artifacts", () => {
     const artifacts = CaatingaArtifactsSchema.parse({
       project: "marketplace-app",
