@@ -1,10 +1,23 @@
 import { randomBytes } from "node:crypto";
-import { chmod, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { chmod, readlink, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import path from "node:path";
 
 type WriteTarget = {
   path: string;
   mode?: number;
 };
+
+async function readDanglingLink(filePath: string): Promise<string | undefined> {
+  try {
+    return path.resolve(path.dirname(filePath), await readlink(filePath));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "EINVAL") {
+      return undefined;
+    }
+    throw error;
+  }
+}
 
 async function resolveWriteTarget(filePath: string): Promise<WriteTarget> {
   try {
@@ -12,10 +25,11 @@ async function resolveWriteTarget(filePath: string): Promise<WriteTarget> {
     const { mode } = await stat(resolved);
     return { path: resolved, mode: mode & 0o777 };
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      return { path: filePath };
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      throw error;
     }
-    throw error;
+    const linkTarget = await readDanglingLink(filePath);
+    return linkTarget === undefined ? { path: filePath } : resolveWriteTarget(linkTarget);
   }
 }
 
@@ -24,7 +38,7 @@ export async function atomicWriteFile(filePath: string, data: string): Promise<v
   const tmpPath = `${target.path}.${randomBytes(4).toString("hex")}.tmp`;
 
   try {
-    await writeFile(tmpPath, data, "utf8");
+    await writeFile(tmpPath, data, { encoding: "utf8", mode: target.mode });
     if (target.mode !== undefined) {
       await chmod(tmpPath, target.mode);
     }

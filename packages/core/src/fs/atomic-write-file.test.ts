@@ -1,10 +1,21 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { chmod, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from "node:fs/promises";
+import {
+  chmod,
+  lstat,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  stat,
+  symlink,
+  writeFile,
+} from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { atomicWriteFile } from "./atomic-write-file.js";
 
 const failures = vi.hoisted(() => ({ rename: false, writeFile: false }));
+const writeFileCalls = vi.hoisted(() => [] as unknown[][]);
 
 vi.mock("node:fs/promises", async (importOriginal) => {
   const actual = await importOriginal<typeof import("node:fs/promises")>();
@@ -17,6 +28,7 @@ vi.mock("node:fs/promises", async (importOriginal) => {
       return actual.rename(...args);
     },
     writeFile: async (...args: Parameters<typeof actual.writeFile>) => {
+      writeFileCalls.push(args);
       if (failures.writeFile) {
         await actual.writeFile(args[0], "partial");
         throw Object.assign(new Error("simulated disk full"), { code: "ENOSPC" });
@@ -37,6 +49,7 @@ async function makeTempDir(): Promise<string> {
 afterEach(async () => {
   failures.rename = false;
   failures.writeFile = false;
+  writeFileCalls.length = 0;
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
@@ -72,6 +85,22 @@ describe("atomicWriteFile", () => {
     expect((await stat(filePath)).mode & 0o777).toBe(0o600);
   });
 
+  it.skipIf(process.platform === "win32")(
+    "should_create_temp_file_with_existing_mode_before_writing_contents",
+    async () => {
+      const dir = await makeTempDir();
+      const filePath = path.join(dir, ".env.local");
+      await writeFile(filePath, "A=1\n", "utf8");
+      await chmod(filePath, 0o600);
+      writeFileCalls.length = 0;
+
+      await atomicWriteFile(filePath, "SECRET=2\n");
+
+      expect(writeFileCalls).toHaveLength(1);
+      expect(writeFileCalls[0]?.[2]).toMatchObject({ mode: 0o600 });
+    }
+  );
+
   it.skipIf(process.platform === "win32")("should_write_through_symlinks", async () => {
     const dir = await makeTempDir();
     const realPath = path.join(dir, "shared.env");
@@ -84,6 +113,22 @@ describe("atomicWriteFile", () => {
     expect(await readFile(realPath, "utf8")).toBe("A=2\n");
     expect((await stat(linkPath)).isFile()).toBe(true);
     expect(await readFile(linkPath, "utf8")).toBe("A=2\n");
+  });
+
+  it.skipIf(process.platform === "win32")("should_write_through_dangling_symlinks", async () => {
+    const dir = await makeTempDir();
+    const realPath = path.join(dir, "shared.env");
+    const middlePath = path.join(dir, "middle.env");
+    const linkPath = path.join(dir, ".env.local");
+    await symlink("shared.env", middlePath);
+    await symlink(middlePath, linkPath);
+
+    await atomicWriteFile(linkPath, "A=1\n");
+
+    expect(await readFile(realPath, "utf8")).toBe("A=1\n");
+    expect((await lstat(linkPath)).isSymbolicLink()).toBe(true);
+    expect((await lstat(middlePath)).isSymbolicLink()).toBe(true);
+    expect((await readdir(dir)).sort()).toEqual([".env.local", "middle.env", "shared.env"]);
   });
 
   it("should_keep_original_and_remove_temp_file_when_rename_is_interrupted", async () => {
