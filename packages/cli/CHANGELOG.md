@@ -1,5 +1,19 @@
 ## Breaking changes policy
 
+## 3.15.0
+
+### Minor Changes
+
+- 64a34be: `ctg wire --from <contract.method|position>` resumes post-deploy wiring at a given hook instead of starting again from the first one. Hooks run one transaction each, so a hook that fails leaves the ones before it applied on-chain, and rerunning `ctg wire` from the top fails on one-time calls such as `initialize`. Recovery commands use the hook position. If an invoke succeeds and its verification fails, the CLI asks the operator to check the on-chain state before continuing. Core exports `getFailedPostDeployHook(error)` and `runPostDeployHooks` accepts `from`; a value that matches no hook fails with the new code `CAATINGA_WIRE_FROM_NOT_FOUND`.
+
+### Patch Changes
+
+- 98bf498: `ctg invoke` now prints the transaction hash (`Transaction: <hash>`) and the explorer link Stellar CLI reports (`Explorer: <url>`) after a submitted call, instead of dropping Stellar CLI's stderr. `invokeContract()` returns them as an optional `transaction: { hash, explorerUrl? }`; simulated calls return no `transaction`.
+- Updated dependencies [98bf498]
+- Updated dependencies [64a34be]
+  - @caatinga/core@3.15.0
+  - @caatinga/zk@3.15.0
+
 ## 3.14.2
 
 ### Patch Changes
