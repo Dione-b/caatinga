@@ -278,7 +278,7 @@ Extra args are forwarded to the Stellar implicit contract CLI. CLI identity alia
 (for example `--owner alice`) are resolved to `G...` addresses before invoke (see `ctg read` below
 for escaping plain strings). On mainnet, invoke asks for confirmation unless `-y` is passed.
 
-When Stellar CLI signs and submits a transaction, the output ends with its hash
+When Stellar CLI signs and submits a transaction, the output includes its hash
 (`Transaction: <hash>`) and, if Stellar CLI printed one, the explorer link (`Explorer: <url>`).
 `invokeContract()` returns the same as `transaction: { hash, explorerUrl? }`; it is absent when
 the call was only simulated.
