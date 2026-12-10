@@ -292,6 +292,11 @@ Named args in `read` and `invoke` resolve CLI identity aliases (≥3 characters,
 `--owner alice`) to `G...` addresses before calling Stellar CLI. Prefer `${source.address}` in
 config hooks over raw aliases. Unresolved aliases fail with `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`.
 
+Contract IDs (`C...`), muxed account addresses (`M...`), integer strings such as `123` or
+`-500`, and exactly 64 hexadecimal characters pass through literally. If a method argument
+such as `--owner 123` used to refer to an identity, use its public `G...` address or an
+alias such as `owner123`. The same rule applies to method arguments in hooks and smoke reads.
+
 When an argument is a plain `String` (not an `Address`) — usernames, symbols, codes — escape the
 heuristic instead of working around it:
 

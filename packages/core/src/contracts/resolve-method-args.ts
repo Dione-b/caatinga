@@ -1,5 +1,9 @@
 import { CaatingaError, CaatingaErrorCode } from "../errors/CaatingaError.js";
-import { CONTRACT_ID_REGEX, STELLAR_ADDRESS_REGEX, STRKEY_BODY } from "../stellar-cli/strkey.js";
+import {
+  CONTRACT_ID_REGEX,
+  MUXED_ADDRESS_REGEX,
+  STELLAR_ADDRESS_REGEX,
+} from "../stellar-cli/strkey.js";
 import { assertSafeCliArgs, formatNamedCliArgs } from "./format-cli-args.js";
 import { resolveSourceAddress } from "./resolve-source-address.js";
 import type { DeployArgValue } from "./resolve-deploy-args.js";
@@ -12,8 +16,6 @@ export type ResolveMethodArgsOptions = {
   resolveAliases?: boolean;
 };
 
-/** Muxed account strkey (`M` prefix): 55 base32 chars of key plus 13 more for the 64-bit id. */
-const MUXED_ADDRESS_REGEX = new RegExp(`^M${STRKEY_BODY}[A-Z2-7]{13}$`);
 /** Integer literals, e.g. i128/u64 amounts and ids. */
 const INTEGER_REGEX = /^-?\d+$/;
 /** 32-byte values in hex, e.g. BytesN<32> hashes. */
