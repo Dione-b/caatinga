@@ -13,6 +13,11 @@ export type BindingCoverageLine = {
   status: BindingFreshnessStatus;
   reason?: string;
   fix?: string;
+  /**
+   * The project has no `frontend` config, so there are no bindings to check. `frontend`
+   * is optional: a backend-only project is reported as skipped, never as a failure.
+   */
+  skipped?: boolean;
 };
 
 /**
@@ -51,10 +56,14 @@ export async function evaluateBindingCoverage(options: {
     name: entry.contractName,
     status: entry.status,
     reason: entry.reason,
+    ...(entry.frontendUnconfigured === true ? { skipped: true } : {}),
     ...(entry.status === "fresh"
       ? {}
       : bindingFix(entry.frontendUnconfigured === true, entry.contractName, network.name)),
   }));
 
-  return { lines, allFresh: lines.every((line) => line.status === "fresh") };
+  return {
+    lines,
+    allFresh: lines.every((line) => line.status === "fresh" || line.skipped === true),
+  };
 }
