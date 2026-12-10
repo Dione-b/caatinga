@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   chmod,
   lstat,
+  mkdir,
   mkdtemp,
   readdir,
   readFile,
@@ -130,6 +131,40 @@ describe("atomicWriteFile", () => {
     expect((await lstat(middlePath)).isSymbolicLink()).toBe(true);
     expect((await readdir(dir)).sort()).toEqual([".env.local", "middle.env", "shared.env"]);
   });
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "rejects writes to a read-only target",
+    async () => {
+      const dir = await makeTempDir();
+      const file = path.join(dir, ".env.local");
+      await writeFile(file, "original");
+      await chmod(file, 0o444);
+
+      await expect(atomicWriteFile(file, "changed")).rejects.toMatchObject({ code: "EACCES" });
+      expect(await readFile(file, "utf8")).toBe("original");
+      expect(await readdir(dir)).toEqual([".env.local"]);
+    }
+  );
+
+  it.skipIf(process.platform === "win32")(
+    "resolves parent traversal after a directory symlink in a dangling target",
+    async () => {
+      const dir = await makeTempDir();
+      const config = path.join(dir, "config");
+      await mkdir(path.join(config, "team"), { recursive: true });
+      await symlink(path.join(config, "team"), path.join(dir, "shared"));
+      const link = path.join(dir, ".env.local");
+      await symlink("shared/../app.env", link);
+      const local = path.join(dir, "app.env");
+      await writeFile(local, "original");
+
+      await atomicWriteFile(link, "changed");
+
+      expect(await readFile(path.join(config, "app.env"), "utf8")).toBe("changed");
+      expect(await readFile(local, "utf8")).toBe("original");
+      expect((await lstat(link)).isSymbolicLink()).toBe(true);
+    }
+  );
 
   it("should_keep_original_and_remove_temp_file_when_rename_is_interrupted", async () => {
     const dir = await makeTempDir();

@@ -1,5 +1,15 @@
 import { randomBytes } from "node:crypto";
-import { chmod, readlink, realpath, rename, stat, unlink, writeFile } from "node:fs/promises";
+import { constants } from "node:fs";
+import {
+  access,
+  chmod,
+  readlink,
+  realpath,
+  rename,
+  stat,
+  unlink,
+  writeFile,
+} from "node:fs/promises";
 import path from "node:path";
 
 type WriteTarget = {
@@ -9,7 +19,9 @@ type WriteTarget = {
 
 async function readDanglingLink(filePath: string): Promise<string | undefined> {
   try {
-    return path.resolve(path.dirname(filePath), await readlink(filePath));
+    const link = await readlink(filePath);
+    // Keep symlink/.. components intact until the filesystem resolves the parent.
+    return path.isAbsolute(link) ? link : path.dirname(filePath) + path.sep + link;
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code === "ENOENT" || code === "EINVAL") {
@@ -23,6 +35,7 @@ async function resolveWriteTarget(filePath: string): Promise<WriteTarget> {
   try {
     const resolved = await realpath(filePath);
     const { mode } = await stat(resolved);
+    await access(resolved, constants.W_OK);
     return { path: resolved, mode: mode & 0o777 };
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
