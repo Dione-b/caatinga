@@ -17,7 +17,7 @@ import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
 import { resolveDeployedTargetDetails } from "../utils/mainnet-target-details.js";
-import { hasPostDeployHooks } from "../utils/post-deploy-hooks.js";
+import { hasPostDeployHooks, printWireRecovery } from "../utils/post-deploy-hooks.js";
 import {
   assertProtocolForZkVerifiers,
   assertZkVerifierDeployAllowed,
@@ -214,10 +214,7 @@ export function registerDeployCommand(program: Command): void {
                 logger.warn(`  Hint: ${caatingaError.hint}`);
               }
               logger.info("");
-              logger.info("Recover with:");
-              logger.info(
-                `  ${npxCli(`wire --network ${result.network.name} --source ${options.source}`)}`
-              );
+              printWireRecovery(error, result.network.name, options.source);
             }
           }
 
