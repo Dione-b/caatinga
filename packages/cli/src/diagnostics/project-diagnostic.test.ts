@@ -1,14 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CaatingaError, CaatingaErrorCode, type CaatingaConfig } from "@caatinga/core";
-import { configDiagnostic, networkDiagnostic } from "./project-diagnostic.js";
+import { artifactsDiagnostic, configDiagnostic, networkDiagnostic } from "./project-diagnostic.js";
 
 const loadConfigMock = vi.hoisted(() => vi.fn());
+const readArtifactsMock = vi.hoisted(() => vi.fn());
+const accessMock = vi.hoisted(() => vi.fn());
+
+vi.mock("node:fs/promises", () => ({ access: accessMock }));
 
 vi.mock("@caatinga/core", async () => {
   const actual = await vi.importActual<typeof import("@caatinga/core")>("@caatinga/core");
   return {
     ...actual,
     loadConfig: loadConfigMock,
+    readArtifacts: readArtifactsMock,
   };
 });
 
@@ -48,6 +53,34 @@ describe("configDiagnostic", () => {
     await expect(configDiagnostic()).resolves.toMatchObject({
       ok: true,
       label: "caatinga.config.ts found",
+    });
+  });
+});
+
+describe("artifactsDiagnostic", () => {
+  beforeEach(() => {
+    loadConfigMock.mockReset();
+    readArtifactsMock.mockReset();
+    accessMock.mockReset();
+  });
+
+  it("suggests an in-place artifacts file for an existing project", async () => {
+    accessMock.mockRejectedValue(new Error("missing"));
+    loadConfigMock.mockResolvedValue(config);
+
+    await expect(artifactsDiagnostic()).resolves.toMatchObject({
+      ok: false,
+      fix: expect.stringContaining('"project": "app"'),
+    });
+  });
+
+  it("keeps the init hint when no config can be loaded", async () => {
+    accessMock.mockRejectedValue(new Error("missing"));
+    loadConfigMock.mockRejectedValue(new Error("no config"));
+
+    await expect(artifactsDiagnostic()).resolves.toMatchObject({
+      ok: false,
+      fix: expect.stringContaining("ctg init"),
     });
   });
 });
