@@ -97,7 +97,9 @@ function resolveFromIndex(hooks: PostDeployHook[], from: string): number {
     throw new CaatingaError(
       `--from "${from}" does not match any post-deploy hook.`,
       CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
-      `Use contract.method or a position:\n${valid}`
+      hooks.length === 0
+        ? "No postDeploy or postDeployRead hooks are configured in caatinga.config.ts."
+        : `Use contract.method or a position:\n${valid}`
     );
   }
 
@@ -170,6 +172,10 @@ export async function runPostDeployHooks(
   const hooks = collectHooks(options.config);
 
   if (hooks.length === 0) {
+    // A selector with nothing to select is an error, not a silent no-op.
+    if (options.from !== undefined) {
+      resolveFromIndex(hooks, options.from);
+    }
     return [];
   }
 

@@ -1,5 +1,7 @@
 import { Command } from "commander";
 import {
+  CaatingaError,
+  CaatingaErrorCode,
   formatNetworkOrigin,
   getFailedPostDeployHook,
   loadConfig,
@@ -34,6 +36,14 @@ export function registerWireCommand(program: Command): void {
         logger.info(`Network: ${formatNetworkOrigin(network)}`);
 
         if (!hasPostDeployHooks(config)) {
+          // A selector with nothing to select is an error; plain `ctg wire` stays a no-op.
+          if (options.from !== undefined) {
+            throw new CaatingaError(
+              `--from "${options.from}" does not match any post-deploy hook.`,
+              CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+              "No postDeploy or postDeployRead hooks are configured in caatinga.config.ts."
+            );
+          }
           logger.info("No postDeploy or postDeployRead hooks configured in caatinga.config.ts.");
           return;
         }

@@ -421,6 +421,31 @@ describe("runPostDeployHooks", () => {
       expect(invokeCalls()).toHaveLength(0);
     });
 
+    it("should_reject_from_when_no_hooks_are_configured", async () => {
+      const noHooks: CaatingaConfig = { ...config, postDeploy: [], postDeployRead: [] };
+      await expect(
+        runPostDeployHooks({
+          config: noHooks,
+          source: "alice",
+          cwd: tmpDir,
+          hookRetryDelaysMs: [0],
+          from: "1",
+        })
+      ).rejects.toMatchObject({
+        code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+        hint: expect.stringContaining("No postDeploy or postDeployRead hooks"),
+      });
+      await expect(
+        runPostDeployHooks({
+          config: noHooks,
+          source: "alice",
+          cwd: tmpDir,
+          hookRetryDelaysMs: [0],
+        })
+      ).resolves.toEqual([]);
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
     it("should_report_the_failed_hook_so_wire_can_resume_from_it", async () => {
       runCommand.mockImplementation(async (command: string, args: string[]) => {
         if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {

@@ -76,6 +76,31 @@ describe("wire command", () => {
     }
   });
 
+  it("fails_when_from_is_given_and_no_hooks_are_configured", async () => {
+    loadConfigMock.mockResolvedValue({ ...baseConfig, postDeploy: [], postDeployRead: [] });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    process.exitCode = undefined;
+
+    try {
+      const program = new Command();
+      registerWireCommand(program);
+
+      await program.parseAsync(["node", "caatinga", "wire", "--source", "deployer", "--from", "1"]);
+
+      expect(process.exitCode).toBe(1);
+      expect(runPostDeployHooksMock).not.toHaveBeenCalled();
+      const output = [...logSpy.mock.calls, ...errorSpy.mock.calls]
+        .map((call) => String(call[0]))
+        .join("\n");
+      expect(output).toContain('--from "1" does not match any post-deploy hook');
+    } finally {
+      process.exitCode = undefined;
+      logSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+  });
+
   it("delegates to runPostDeployHooks", async () => {
     loadConfigMock.mockResolvedValue({
       project: "stellar-album",
