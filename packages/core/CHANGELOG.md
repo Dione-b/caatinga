@@ -1,5 +1,15 @@
 ## Breaking changes policy
 
+## 3.16.0
+
+### Minor Changes
+
+- 75a5731: `ctg wire --from` now rejects a value that matches no hook before the mainnet confirmation prompt, instead of asking you to confirm and then failing. Core exports `assertPostDeployFrom(config, from)` for the same early check. When an invoke succeeds and its verification fails, `ctg wire` and `ctg deploy` print the full resume command for the next hook, and no longer suggest a `--from` past the last hook.
+
+### Patch Changes
+
+- f0627f6: Post-deploy hooks no longer retry an invoke automatically once Stellar CLI has signed its transaction (for example a timeout after submission), since it may already be applied; `TxBadSeq` rejections are still retried. `getFailedPostDeployHook()` reports the signed hash as `unconfirmedTransactionHash` and follows `cause` links through wrapping errors, and `ctg wire` / `ctg deploy` tell you to check that transaction before running the hook again. The transaction hash reader falls back to the explorer link when the signing line is missing, so `ctg invoke` keeps printing the hash if Stellar CLI rewords that line.
+
 ## 3.15.0
 
 ### Minor Changes

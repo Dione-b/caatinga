@@ -1,5 +1,14 @@
 # counter-web
 
+## 0.0.37
+
+### Patch Changes
+
+- Updated dependencies [75a5731]
+- Updated dependencies [f0627f6]
+  - @caatinga/core@3.16.0
+  - @caatinga/client@3.16.0
+
 ## 0.0.36
 
 ### Patch Changes
