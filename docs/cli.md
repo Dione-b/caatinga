@@ -183,7 +183,7 @@ already current). See [Artifacts versioning](./artifacts-versioning.md).
 
 ## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position>] [-y]`
 
-Runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
+By default, runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
 calls a deployed contract method with resolved placeholders (`${contracts.*.contractId}`,
 `${source.address}`). Hooks with `kind: "read"` (or entries in `postDeployRead`) simulate without
 signing; default `kind: "invoke"` submits a signed transaction.
@@ -194,14 +194,17 @@ see [Expect DSL](#expect-dsl)). Mismatch fails with `CAATINGA_POST_DEPLOY_VERIFY
 Use after a full deploy when wiring was skipped with `--no-wire`, or to re-apply authority edges
 on testnet after a partial failure.
 
-Hooks run one transaction each, so a hook that fails leaves the hooks before it applied on-chain.
-Running `ctg wire` again would repeat them, and a one-time call such as `initialize` would then
-fail. `--from` resumes instead: it skips every hook before the one named, by `contract.method`
-(first match) or by its 1-based position in run order (`postDeploy` first, then `postDeployRead`).
-For a hook that needs to run again, `ctg wire` and `ctg deploy` print its position, for example
-`ctg wire --network testnet --source deployer --from 2`. If an invoke returns successfully and its
-verification fails, check the on-chain state before deciding whether to continue at the next hook. A value that matches no
-hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones.
+A later failure leaves earlier confirmed writes on-chain. Restarting from the first hook can
+repeat a write or fail on a one-time call such as `initialize`.
+
+To resume, pass the first hook you want to run to `--from`. Use either `contract.method`
+(first match) or a 1-based position. Positions count all hooks, including reads, with
+`postDeploy` first and `postDeployRead` second. For example,
+`ctg wire --network testnet --source deployer --from 2` skips the first hook and runs the
+second and all remaining hooks. An unknown selector fails with `CAATINGA_WIRE_FROM_NOT_FOUND`.
+
+If an invoke succeeds and its `expect` check then fails, verify the on-chain state. If the
+intended write was applied and more hooks remain, resume at the next position.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
 exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.
