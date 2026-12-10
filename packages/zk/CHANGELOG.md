@@ -4,7 +4,9 @@
 
 ### Patch Changes
 
-- @caatinga/core@3.14.2
+- Updated dependencies [edeb36e]
+- Updated dependencies [8b590c6]
+  - @caatinga/core@3.14.2
 
 ## 3.14.1
 

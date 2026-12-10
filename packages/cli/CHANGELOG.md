@@ -4,7 +4,11 @@
 
 ### Patch Changes
 
-- 74b2578: `@caatinga/cli` now depends on `tar@^8.0.5` instead of `^7.5.23`. Every tar release up to 8.0.1 is affected by high-severity advisories (symlink escape on extraction, PAX header injection), so installing the CLI made `npm audit --audit-level=high` fail. `ctg identity` import/export behaves the same.
+- ed64e18: `ctg smoke` without `--source` now uses the identity it announces (`CAATINGA_SOURCE`, otherwise `alice`) instead of failing with `CAATINGA_SOURCE_ACCOUNT_REQUIRED`. `ctg ci run` without `--source`, which spawns `ctg smoke` without it, works again. On mainnet the `alice` fallback is still refused.
+- 74b2578: `@caatinga/cli` now depends on `tar@^8.1.4` instead of `^7.5.23`. Every tar release up to 8.0.1 is affected by high-severity advisories (symlink escape on extraction, PAX header injection), so installing the CLI made `npm audit --audit-level=high` fail. `ctg identity` import/export behaves the same.
+- 9f3ac89: `ctg doctor` and `ctg status` report bindings as skipped when the project has no `frontend` config, instead of a `✗ bindings unknown` line (doctor) or a warning (status) for every contract. `frontend` is optional, so a backend-only project can now finish `ctg doctor --strict`, `ctg status --strict` and `ctg ci run --strict` clean. When `frontend.bindingsOutput` is configured, stale, missing and unknown bindings are reported and block `--strict` exactly as before.
+- Updated dependencies [edeb36e]
+- Updated dependencies [8b590c6]
   - @caatinga/core@3.14.2
   - @caatinga/zk@3.14.2
 
