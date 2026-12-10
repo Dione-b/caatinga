@@ -278,6 +278,11 @@ Extra args are forwarded to the Stellar implicit contract CLI. CLI identity alia
 (for example `--owner alice`) are resolved to `G...` addresses before invoke (see `ctg read` below
 for escaping plain strings). On mainnet, invoke asks for confirmation unless `-y` is passed.
 
+When Stellar CLI signs and submits a transaction, the output ends with its hash
+(`Transaction: <hash>`) and, if Stellar CLI printed one, the explorer link (`Explorer: <url>`).
+`invokeContract()` returns the same as `transaction: { hash, explorerUrl? }`; it is absent when
+the call was only simulated.
+
 If Stellar CLI reports that the target is a read-only method, Caatinga suggests `ctg read` (or `client.read()` / `client.simulate()` in browser code) instead of `force: true`.
 
 ## `ctg read <contract.method> [--network testnet] [--source alice] [--expect <dsl>] [--quiet] [--summary] [--no-resolve-aliases] [args...]`

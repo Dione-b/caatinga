@@ -5,6 +5,7 @@ import { resolveNetwork } from "../networks/resolve-network.js";
 import { checkBinary } from "../shell/check-binary.js";
 import { runCommand } from "../shell/run-command.js";
 import { buildStellarNetworkArgs } from "../stellar-cli/build-stellar-network-args.js";
+import { parseSubmittedTransaction } from "../stellar-cli/parse-submitted-transaction.js";
 import { STELLAR_CLI_SIGNING_FAILURE_REGEX } from "../stellar-cli/version.js";
 import { assertSafeSourceAccount } from "./source-account.js";
 import { buildReadCallHint, isReadCallFailure, parseInvokeTarget } from "./invoke-target.js";
@@ -113,5 +114,7 @@ export async function invokeContract(options: InvokeContractOptions) {
     target,
     network,
     result: result.stdout || result.all,
+    /** Set when Stellar CLI signed and submitted a transaction; absent for simulated calls. */
+    transaction: parseSubmittedTransaction(result.stderr),
   };
 }
