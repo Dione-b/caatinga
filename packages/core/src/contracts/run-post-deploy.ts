@@ -32,6 +32,22 @@ export type RunPostDeployHooksOptions = {
   }) => void;
   /** Override retry backoff delays (primarily for tests). */
   hookRetryDelaysMs?: readonly number[];
+  /**
+   * Resume point: skip every hook before this one. Accepts `contract.method` (first match) or the
+   * hook's 1-based position in run order (postDeploy first, then postDeployRead).
+   */
+  from?: string;
+};
+
+export type FailedPostDeployHook = {
+  contract: string;
+  method: string;
+  /** 1-based position in run order. */
+  position: number;
+  /** Shortest unambiguous value for `ctg wire --from`. */
+  selector: string;
+  /** Hooks this run applied before the failure (hooks skipped with `from` are not counted). */
+  appliedInRun: number;
 };
 
 export type PostDeployHookResult = {
@@ -45,6 +61,47 @@ const DEFAULT_HOOK_RETRY_DELAYS_MS = [2000, 5000] as const;
 
 function isTransientHookFailure(error: unknown): boolean {
   return isTransientCaatingaFailure(error, CaatingaErrorCode.INVOKE_FAILED);
+}
+
+const failedHooks = new WeakMap<object, FailedPostDeployHook>();
+
+/** The hook a failed `runPostDeployHooks` call stopped at, for a `ctg wire --from` hint. */
+export function getFailedPostDeployHook(error: unknown): FailedPostDeployHook | undefined {
+  return typeof error === "object" && error !== null ? failedHooks.get(error) : undefined;
+}
+
+function hookLabel(hook: PostDeployHook): string {
+  return `${hook.contract}.${hook.method}`;
+}
+
+function hookSelector(hooks: PostDeployHook[], index: number): string {
+  const label = hookLabel(hooks[index]);
+  const isUnique = hooks.filter((hook) => hookLabel(hook) === label).length === 1;
+  return isUnique ? label : String(index + 1);
+}
+
+function resolveFromIndex(hooks: PostDeployHook[], from: string): number {
+  const trimmed = from.trim();
+  let index = -1;
+  if (/^\d+$/.test(trimmed)) {
+    const position = Number(trimmed);
+    if (position >= 1 && position <= hooks.length) {
+      index = position - 1;
+    }
+  } else {
+    index = hooks.findIndex((hook) => hookLabel(hook) === trimmed);
+  }
+
+  if (index === -1) {
+    const valid = hooks.map((hook, i) => `  ${i + 1}. ${hookLabel(hook)}`).join("\n");
+    throw new CaatingaError(
+      `--from "${from}" does not match any post-deploy hook.`,
+      CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+      `Use contract.method or a position:\n${valid}`
+    );
+  }
+
+  return index;
 }
 
 function collectHooks(config: CaatingaConfig): PostDeployHook[] {
@@ -120,10 +177,31 @@ export async function runPostDeployHooks(
   const source = assertSafeSourceAccount(options.source);
   const artifacts = await readArtifacts(cwd);
   const results: PostDeployHookResult[] = [];
+  const startIndex = options.from === undefined ? 0 : resolveFromIndex(hooks, options.from);
 
   await checkBinary("stellar", "Install Stellar CLI before running ctg wire.");
 
-  for (const hook of hooks) {
+  for (let index = startIndex; index < hooks.length; index += 1) {
+    const hook = hooks[index];
+    try {
+      results.push(await runHook(hook));
+    } catch (error) {
+      if (typeof error === "object" && error !== null) {
+        failedHooks.set(error, {
+          contract: hook.contract,
+          method: hook.method,
+          position: index + 1,
+          selector: hookSelector(hooks, index),
+          appliedInRun: index - startIndex,
+        });
+      }
+      throw error;
+    }
+  }
+
+  return results;
+
+  async function runHook(hook: PostDeployHook): Promise<PostDeployHookResult> {
     assertSorobanSymbol(hook.method, "postDeploy method");
 
     if (!options.config.contracts[hook.contract]) {
@@ -243,13 +321,11 @@ export async function runPostDeployHooks(
       assertExpect(output, resolvedExpect, `"${hook.contract}.${hook.method}"`);
     }
 
-    results.push({
+    return {
       contract: hook.contract,
       method: hook.method,
       result: output || undefined,
       kind: hookKind,
-    });
+    };
   }
-
-  return results;
 }

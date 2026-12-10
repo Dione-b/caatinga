@@ -338,6 +338,10 @@ const productionTriggerTests: Record<CaatingaErrorCodeValue, { file: string; tri
     file: "packages/cli/src/utils/mainnet-guardrails.test.ts",
     trigger: "confirmMainnetOperation(",
   },
+  [CaatingaErrorCode.WIRE_FROM_NOT_FOUND]: {
+    file: "packages/core/src/contracts/run-post-deploy.test.ts",
+    trigger: "runPostDeployHooks(",
+  },
 };
 
 function testBlocks(source: string): string[] {

@@ -181,7 +181,7 @@ for confirmation unless `-y` is passed.
 Upgrades `caatinga.artifacts.json` to the current schema version in place (no-op when it is
 already current). See [Artifacts versioning](./artifacts-versioning.md).
 
-## `ctg wire [--network testnet] --source <identity> [-y]`
+## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position>] [-y]`
 
 Runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
 calls a deployed contract method with resolved placeholders (`${contracts.*.contractId}`,
@@ -193,6 +193,14 @@ see [Expect DSL](#expect-dsl)). Mismatch fails with `CAATINGA_POST_DEPLOY_VERIFY
 
 Use after a full deploy when wiring was skipped with `--no-wire`, or to re-apply authority edges
 on testnet after a partial failure.
+
+Hooks run one transaction each, so a hook that fails leaves the hooks before it applied on-chain.
+Running `ctg wire` again would repeat them, and a one-time call such as `initialize` would then
+fail. `--from` resumes instead: it skips every hook before the one named, by `contract.method`
+(first match) or by its 1-based position in run order (`postDeploy` first, then `postDeployRead`).
+When wiring fails, `ctg wire` and `ctg deploy` print the exact command, for example
+`ctg wire --network testnet --source deployer --from vault.configure`. A value that matches no
+hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
 exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.
