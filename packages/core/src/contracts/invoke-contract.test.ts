@@ -184,7 +184,7 @@ describe("invokeContract", () => {
       source: "alice",
       cwd: tmpDir,
     });
-    expect(simulated.transaction).toBeUndefined();
+    expect(simulated).not.toHaveProperty("transaction");
   });
 
   it("should_map_stellar_invoke_failure_to_INVOKE_FAILED", async () => {

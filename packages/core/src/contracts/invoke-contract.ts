@@ -110,11 +110,12 @@ export async function invokeContract(options: InvokeContractOptions) {
     throw error;
   }
 
+  const transaction = parseSubmittedTransaction(result.stderr);
   return {
     target,
     network,
     result: result.stdout || result.all,
     /** Set when Stellar CLI signed and submitted a transaction; absent for simulated calls. */
-    transaction: parseSubmittedTransaction(result.stderr),
+    ...(transaction && { transaction }),
   };
 }

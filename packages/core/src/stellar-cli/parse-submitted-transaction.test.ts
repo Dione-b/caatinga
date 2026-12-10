@@ -35,6 +35,18 @@ describe("parseSubmittedTransaction", () => {
     expect(parseSubmittedTransaction(`warning: wasm hash ${HASH}`)).toBeUndefined();
   });
 
+  it("ignores status text and links inside contract diagnostics", () => {
+    const diagnostic = `Event: Signing transaction: ${"a".repeat(64)}`;
+    expect(parseSubmittedTransaction(diagnostic)).toBeUndefined();
+    expect(
+      parseSubmittedTransaction(
+        [`Signing transaction: ${HASH}`, diagnostic, `Event: https://example.org/tx/${HASH}`].join(
+          "\n"
+        )
+      )
+    ).toEqual({ hash: HASH });
+  });
+
   it("keeps the last transaction and only its own explorer link", () => {
     const first = "a".repeat(64);
     const stderr = [

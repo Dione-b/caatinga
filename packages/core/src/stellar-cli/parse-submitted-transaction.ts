@@ -11,8 +11,9 @@ type SubmittedTransaction = {
 // "Signing transaction: <hash>" before it submits, then an
 // explorer link ending in /tx/<hash>. Older releases logged
 // "Transaction hash is <hash>" (also matched by recover-deploy-contract-id).
-const TX_HASH_REGEX = /(?:Signing transaction:|Transaction hash is)\s+([0-9a-f]{64})\b/gi;
-const EXPLORER_URL_REGEX = /https?:\/\/\S+\/tx\/([0-9a-f]{64})\b/gi;
+const TX_HASH_REGEX =
+  /^[ \t]*(?:ℹ️?[ \t]+)?(?:Signing transaction:|Transaction hash is)[ \t]+([0-9a-f]{64})[ \t]*$/gim;
+const EXPLORER_URL_REGEX = /^[ \t]*(?:🔗[ \t]+)?(https?:\/\/\S+\/tx\/([0-9a-f]{64}))[ \t]*$/gim;
 
 /**
  * Returns the last transaction Stellar CLI signed, from its stderr.
@@ -29,8 +30,8 @@ export function parseSubmittedTransaction(stderr: string): SubmittedTransaction 
   }
 
   const explorerUrl = [...stderr.matchAll(EXPLORER_URL_REGEX)].find(
-    (match) => match[1]?.toLowerCase() === hash
-  )?.[0];
+    (match) => match[2]?.toLowerCase() === hash
+  )?.[1];
 
   return explorerUrl ? { hash, explorerUrl } : { hash };
 }
