@@ -136,6 +136,57 @@ describe("invokeContract", () => {
     );
   });
 
+  it("should_return_the_submitted_transaction_from_stellar_stderr", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-invoke-tx-"));
+    const hash = "c5551fc3ca8f37dfbb5566680192d3124c811b09fb6e3e711b153f93d9a4aa4c";
+    const artifacts = createInitialArtifacts("app");
+    artifacts.networks.testnet = {
+      contracts: {
+        counter: {
+          contractId: CONTRACT_ID,
+          wasmHash: "a".repeat(64),
+          deployedAt: "2026-05-11T12:00:00.000Z",
+          sourcePath: "./contracts/counter",
+          wasmPath: "./rel/counter.wasm",
+          dependencies: [],
+          resolvedDeployArgs: {},
+        },
+      },
+      dependencyGraph: {},
+    };
+    await writeArtifacts(artifacts, tmpDir);
+    const stderr = `ℹ️  Signing transaction: ${hash}\n🔗 https://stellar.expert/explorer/testnet/tx/${hash}\n`;
+    runCommand.mockImplementation(async (command: string, args: string[]) => {
+      if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+        return { stdout: "42\n", stderr, all: `${stderr}42\n` };
+      }
+      return { stdout: "0.0.0", stderr: "", all: "0.0.0" };
+    });
+
+    const submitted = await invokeContract({
+      config: baseConfig,
+      target: "counter.increment",
+      networkName: "testnet",
+      source: "alice",
+      cwd: tmpDir,
+    });
+    expect(submitted.result).toBe("42\n");
+    expect(submitted.transaction).toEqual({
+      hash,
+      explorerUrl: `https://stellar.expert/explorer/testnet/tx/${hash}`,
+    });
+
+    runCommand.mockImplementation(async () => ({ stdout: "42\n", stderr: "", all: "42\n" }));
+    const simulated = await invokeContract({
+      config: baseConfig,
+      target: "counter.get",
+      networkName: "testnet",
+      source: "alice",
+      cwd: tmpDir,
+    });
+    expect(simulated).not.toHaveProperty("transaction");
+  });
+
   it("should_map_stellar_invoke_failure_to_INVOKE_FAILED", async () => {
     tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-invoke-fail-"));
 
