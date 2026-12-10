@@ -4,18 +4,32 @@ import { npxCli } from "./cli-name.js";
 
 /** True when `postDeploy` or `postDeployRead` declares at least one hook for `ctg wire` to run. */
 export function hasPostDeployHooks(config: CaatingaConfig): boolean {
-  return (config.postDeploy?.length ?? 0) > 0 || (config.postDeployRead?.length ?? 0) > 0;
+  return countPostDeployHooks(config) > 0;
 }
 
-export function printWireRecovery(error: unknown, networkName: string, source: string): void {
+/** Number of hooks `ctg wire` runs, in the same order `--from` positions count them. */
+function countPostDeployHooks(config: CaatingaConfig): number {
+  return (config.postDeploy?.length ?? 0) + (config.postDeployRead?.length ?? 0);
+}
+
+export function printWireRecovery(
+  error: unknown,
+  config: CaatingaConfig,
+  networkName: string,
+  source: string
+): void {
   const failed = getFailedPostDeployHook(error);
   if (failed?.invokeCompleted) {
     logger.warn(
       `Invoke for hook ${failed.position} (${failed.contract}.${failed.method}) completed before verification failed. Check the on-chain state before retrying.`
     );
-    logger.info(
-      `If the intended change was applied and more hooks remain, continue with --from ${failed.position + 1}.`
-    );
+    if (failed.position < countPostDeployHooks(config)) {
+      logger.info(
+        `If the intended change was applied, continue with: ${npxCli(`wire --network ${networkName} --source ${source} --from ${failed.position + 1}`)}`
+      );
+    } else {
+      logger.info("It was the last hook; if the intended change was applied, wiring is complete.");
+    }
     return;
   }
   const from = failed ? ` --from ${failed.position}` : "";

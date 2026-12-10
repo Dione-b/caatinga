@@ -200,8 +200,10 @@ fail. `--from` resumes instead: it skips every hook before the one named, by `co
 (first match) or by its 1-based position in run order (`postDeploy` first, then `postDeployRead`).
 For a hook that needs to run again, `ctg wire` and `ctg deploy` print its position, for example
 `ctg wire --network testnet --source deployer --from 2`. If an invoke returns successfully and its
-verification fails, check the on-chain state before deciding whether to continue at the next hook. A value that matches no
-hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones.
+verification fails, check the on-chain state before deciding whether to continue: the CLI prints
+the command for the next hook, or says the failed hook was the last one. A value that matches no
+hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones, before any mainnet
+confirmation prompt.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
 exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.

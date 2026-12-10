@@ -100,6 +100,14 @@ function resolveFromIndex(hooks: PostDeployHook[], from: string): number {
   return index;
 }
 
+/**
+ * Throws `CAATINGA_WIRE_FROM_NOT_FOUND` when `from` matches no configured hook. Lets callers
+ * reject a bad `--from` before asking for confirmation or touching the network.
+ */
+export function assertPostDeployFrom(config: CaatingaConfig, from: string): void {
+  resolveFromIndex(collectHooks(config), from);
+}
+
 function collectHooks(config: CaatingaConfig): PostDeployHook[] {
   const hooks: PostDeployHook[] = [];
 

@@ -13,7 +13,11 @@ vi.mock("../shell/run-command.js", () => ({
   runCommand,
 }));
 
-import { getFailedPostDeployHook, runPostDeployHooks } from "./run-post-deploy.js";
+import {
+  assertPostDeployFrom,
+  getFailedPostDeployHook,
+  runPostDeployHooks,
+} from "./run-post-deploy.js";
 
 const CONTRACT_ID = `C${"5".repeat(55)}`;
 
@@ -382,6 +386,18 @@ describe("runPostDeployHooks", () => {
 
       expect(invokedMethods()).toEqual(["set_minter", "set_admin"]);
       expect(result.map((hook) => hook.method)).toEqual(["set_minter", "set_admin"]);
+    });
+
+    it("assertPostDeployFrom_validates_without_running_hooks", () => {
+      expect(() => assertPostDeployFrom(threeHooks, "coin.set_minter")).not.toThrow();
+      expect(() => assertPostDeployFrom(threeHooks, "3")).not.toThrow();
+      expect(() => assertPostDeployFrom(threeHooks, "4")).toThrow(
+        expect.objectContaining({ code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND })
+      );
+      expect(() =>
+        assertPostDeployFrom({ ...config, postDeploy: [], postDeployRead: [] }, "1")
+      ).toThrow(expect.objectContaining({ code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND }));
+      expect(invokeCalls()).toHaveLength(0);
     });
 
     it("should_accept_a_1_based_position_as_from", async () => {

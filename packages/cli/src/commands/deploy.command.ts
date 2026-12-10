@@ -214,7 +214,7 @@ export function registerDeployCommand(program: Command): void {
                 logger.warn(`  Hint: ${caatingaError.hint}`);
               }
               logger.info("");
-              printWireRecovery(error, result.network.name, options.source);
+              printWireRecovery(error, config, result.network.name, options.source);
             }
           }
 

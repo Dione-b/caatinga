@@ -10,6 +10,7 @@ const deployContractGraphMock = vi.hoisted(() => vi.fn());
 const generateBindingsGraphMock = vi.hoisted(() => vi.fn());
 const loadConfigMock = vi.hoisted(() => vi.fn());
 const runPostDeployHooksMock = vi.hoisted(() => vi.fn());
+const getFailedPostDeployHookMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@caatinga/core", async () => {
   const actual = await vi.importActual<typeof import("@caatinga/core")>("@caatinga/core");
@@ -19,6 +20,7 @@ vi.mock("@caatinga/core", async () => {
     generateBindingsGraph: generateBindingsGraphMock,
     loadConfig: loadConfigMock,
     runPostDeployHooks: runPostDeployHooksMock,
+    getFailedPostDeployHook: getFailedPostDeployHookMock,
   };
 });
 
@@ -84,6 +86,7 @@ describe("deploy command", () => {
     deployContractGraphMock.mockResolvedValue(deployResult);
     generateBindingsGraphMock.mockResolvedValue(generateResult);
     runPostDeployHooksMock.mockResolvedValue([]);
+    getFailedPostDeployHookMock.mockReset();
     process.exitCode = undefined;
   });
 
@@ -215,6 +218,67 @@ describe("deploy command", () => {
       logSpy.mockRestore();
     }
   });
+
+  it.each([
+    {
+      invokeCompleted: false,
+      position: 2,
+      method: "set_minter",
+      expected: "wire --network testnet --source alice --from 2",
+    },
+    {
+      invokeCompleted: true,
+      position: 1,
+      method: "initialize",
+      expected: "continue with: npx ctg wire --network testnet --source alice --from 2",
+    },
+    {
+      invokeCompleted: true,
+      position: 2,
+      method: "set_minter",
+      expected: "It was the last hook",
+    },
+  ])(
+    "prints wire recovery advice when hook $position fails (invokeCompleted=$invokeCompleted)",
+    async ({ invokeCompleted, position, method, expected }) => {
+      const configWithHooks: CaatingaConfig = {
+        ...config,
+        postDeploy: [
+          { contract: "counter", method: "initialize", args: {}, kind: "invoke" },
+          { contract: "counter", method: "set_minter", args: {}, kind: "invoke" },
+        ],
+      };
+      loadConfigMock.mockResolvedValue(configWithHooks);
+      const failure = new Error("Command failed: stellar contract invoke");
+      runPostDeployHooksMock.mockRejectedValue(failure);
+      getFailedPostDeployHookMock.mockImplementation((error: unknown) =>
+        error === failure
+          ? { contract: "counter", method, position, invokeCompleted, appliedInRun: position - 1 }
+          : undefined
+      );
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+      try {
+        await createDeployProgram().parseAsync(["node", "caatinga", "deploy", "--source", "alice"]);
+
+        const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
+        const logOutput = logSpy.mock.calls.map((call) => call[0]).join("\n");
+        expect(warnOutput).toContain("Deploy succeeded, but post-deploy wiring failed.");
+        expect(logOutput).toContain(expected);
+        if (invokeCompleted) {
+          expect(warnOutput).toContain("Check the on-chain state");
+          expect(logOutput).not.toContain("Recover with:");
+          expect(logOutput).not.toContain("--from 3");
+        } else {
+          expect(logOutput).toContain("Recover with:");
+        }
+      } finally {
+        warnSpy.mockRestore();
+        logSpy.mockRestore();
+      }
+    }
+  );
 
   it("runs_wiring_on_full_deploy_when_only_postDeployRead_is_configured", async () => {
     const configWithReadHooks: CaatingaConfig = {
