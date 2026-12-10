@@ -84,12 +84,26 @@ export async function reportBindingCoverage(
   }
 
   logger.info("");
+
+  // `frontend` is optional, so a project without one has no bindings to check: one
+  // neutral line plus the config hint, never a ✗ per contract and never a blocker.
+  if (coverage.lines.every((line) => line.skipped === true)) {
+    logger.info(`Bindings (${networkName}): skipped (no frontend configured)`);
+    const fix = coverage.lines[0]?.fix;
+    if (fix) {
+      for (const fixLine of fix.split("\n")) {
+        logger.info(fixLine ? `  ${fixLine}` : "");
+      }
+    }
+    return false;
+  }
+
   logger.info(`Bindings (${networkName}):`);
   for (const line of coverage.lines) {
     printBindingCoverageLine(line);
   }
 
-  const stale = coverage.lines.some((line) => line.status !== "fresh");
+  const stale = coverage.lines.some((line) => line.status !== "fresh" && line.skipped !== true);
   if (stale && strictBindings) {
     logger.info("");
     logger.info(
@@ -241,7 +255,10 @@ export function registerDoctorCommand(program: Command): void {
     .option("-s, --source <source>", "Stellar CLI identity alias to validate")
     .option("--all-networks", "Report deploy and bindings coverage for every configured network")
     .option("--strict-env", "Fail when frontend env file drifts from artifacts")
-    .option("--strict-bindings", "Fail when bindings are not fresh (stale, missing, or unknown)")
+    .option(
+      "--strict-bindings",
+      "Fail when bindings are not fresh (stale, missing, or unknown); skipped without a frontend config"
+    )
     .option("--strict", "Enable --strict-env and --strict-bindings")
     .action((options: DoctorOptions) =>
       runCliAction(async () => {

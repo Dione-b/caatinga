@@ -29,7 +29,7 @@ function toRow(entry: ContractStatusEntry): string[] {
     shortId(entry.contractId),
     shortHash(entry.wasmHash),
     entry.deployed ? "✓" : "✗",
-    entry.bindings.status,
+    entry.bindings.frontendUnconfigured ? "skipped" : entry.bindings.status,
     entry.dependencies.length > 0 ? entry.dependencies.join(", ") : "—",
   ];
 }
@@ -65,7 +65,7 @@ export function registerStatusCommand(program: Command): void {
     .option("--json", "Print machine-readable JSON instead of the table")
     .option(
       "--strict",
-      "Exit with code 1 when any deployed contract has bindings that are not fresh (stale, missing, or unknown)"
+      "Exit with code 1 when any deployed contract has bindings that are not fresh (stale, missing, or unknown); skipped without a frontend config"
     )
     .action((options: { network?: string; json?: boolean; strict?: boolean }) =>
       runCliAction(async () => {
@@ -110,26 +110,26 @@ export function registerStatusCommand(program: Command): void {
             }
 
             const needsAttention = network.contracts.filter(
-              (entry) => entry.deployed && entry.bindings.status !== "fresh"
+              (entry) =>
+                entry.deployed &&
+                entry.bindings.status !== "fresh" &&
+                !entry.bindings.frontendUnconfigured
             );
             for (const entry of needsAttention) {
               const summary =
                 `Bindings ${entry.bindings.status} for ${entry.name}` +
                 `${entry.bindings.reason ? ` (${entry.bindings.reason})` : ""}`;
 
-              // `generate` cannot run without frontend.bindingsOutput, so recommending it
-              // here would send the user to a guaranteed CAATINGA_INVALID_CONFIG.
-              if (entry.bindings.frontendUnconfigured) {
-                logger.warn(summary);
-                for (const hintLine of frontendBindingsConfigHint().split("\n")) {
-                  logger.warn(hintLine ? `  ${hintLine}` : "");
-                }
-                continue;
-              }
-
               logger.warn(
                 `${summary} — run: ${npxCli(`generate ${entry.name} --network ${network.network}`)}`
               );
+            }
+          }
+
+          if (!config.frontend) {
+            logger.info("Bindings skipped (no frontend configured).");
+            for (const hintLine of frontendBindingsConfigHint().split("\n")) {
+              logger.info(hintLine ? `  ${hintLine}` : "");
             }
           }
 
@@ -143,7 +143,12 @@ export function registerStatusCommand(program: Command): void {
 
         if (options.strict) {
           const stale = status.networks.some((network) =>
-            network.contracts.some((entry) => entry.deployed && entry.bindings.status !== "fresh")
+            network.contracts.some(
+              (entry) =>
+                entry.deployed &&
+                entry.bindings.status !== "fresh" &&
+                !entry.bindings.frontendUnconfigured
+            )
           );
           if (stale) {
             process.exitCode = 1;

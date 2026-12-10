@@ -61,13 +61,13 @@ With `--network`:
 
 - Compares every contract in config against artifacts (`✓` deployed / `✗` missing with suggested deploy)
 - **Deploy coverage is always advisory** — never blocks exit code, even with `--strict`
-- Prints a `Bindings (<network>)` freshness section (`fresh`, `stale`, `missing`, `unknown`)
+- Prints a `Bindings (<network>)` freshness section (`fresh`, `stale`, `missing`, `unknown`). `frontend` is optional: without it the section is one line, `skipped (no frontend configured)`, with the config snippet that enables bindings, and it never blocks
 
 Strict flags:
 
 - `--strict` enables both `--strict-env` and `--strict-bindings`
 - `--strict-env` fails when `frontend.envFile` drifts from artifacts (fix with `ctg sync-env`)
-- `--strict-bindings` fails when bindings are not `fresh`
+- `--strict-bindings` fails when bindings are not `fresh`; a project without `frontend` has no bindings to check, so it passes
 - WASM drift and postDeploy alias advisories are **always advisory**
 
 Release channel:
@@ -233,6 +233,8 @@ For every deployed contract whose bindings are not fresh, status prints the exac
 on stdout for scripts and CI.
 
 `--strict` exits with code `1` when any **deployed** contract has bindings other than `fresh`.
+Without a `frontend` config the BINDINGS column reads `skipped`, status prints one
+`Bindings skipped (no frontend configured).` line with the config snippet, and `--strict` does not fail.
 Canonical CI check after `ctg deploy --no-generate`: run `ctg status --strict` and expect failure until `ctg generate` runs.
 
 ## `ctg smoke [--network testnet] [--source alice]`
@@ -289,6 +291,11 @@ Use `read` for getters and pure queries. Use `invoke` for increments, transfers,
 Named args in `read` and `invoke` resolve CLI identity aliases (≥3 characters, for example
 `--owner alice`) to `G...` addresses before calling Stellar CLI. Prefer `${source.address}` in
 config hooks over raw aliases. Unresolved aliases fail with `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`.
+
+Contract IDs (`C...`), muxed account addresses (`M...`), integer strings such as `123` or
+`-500`, and exactly 64 hexadecimal characters pass through literally. If a method argument
+such as `--owner 123` used to refer to an identity, use its public `G...` address or an
+alias such as `owner123`. The same rule applies to method arguments in hooks and smoke reads.
 
 When an argument is a plain `String` (not an `Address`) — usernames, symbols, codes — escape the
 heuristic instead of working around it:
