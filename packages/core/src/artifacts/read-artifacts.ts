@@ -37,10 +37,13 @@ export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifa
     }
 
     if (error instanceof SyntaxError || error instanceof z.ZodError) {
+      const detail = error instanceof z.ZodError
+        ? ` Invalid fields: ${error.issues.map((issue) => issue.path.join(".")).join(", ")}.`
+        : "";
       throw new CaatingaError(
         "caatinga.artifacts.json is invalid.",
         CaatingaErrorCode.ARTIFACT_INVALID,
-        "Fix the JSON shape before running Caatinga commands."
+        `Fix the JSON shape before running Caatinga commands.${detail} For malformed contractId/wasmHash values, see docs/recovery-scenarios.md#malformed-contract-identifiers.`
       );
     }
 
