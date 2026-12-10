@@ -238,9 +238,23 @@ describe("deploy command", () => {
       method: "set_minter",
       expected: "It was the last hook",
     },
-  ])(
+    {
+      invokeCompleted: false,
+      position: 1,
+      method: "initialize",
+      unconfirmedTransactionHash: "c".repeat(64),
+      expected:
+        "If it was not applied, run the hook again with: npx ctg wire --network testnet --source alice --from 1",
+    },
+  ] as Array<{
+    invokeCompleted: boolean;
+    position: number;
+    method: string;
+    unconfirmedTransactionHash?: string;
+    expected: string;
+  }>)(
     "prints wire recovery advice when hook $position fails (invokeCompleted=$invokeCompleted)",
-    async ({ invokeCompleted, position, method, expected }) => {
+    async ({ invokeCompleted, position, method, unconfirmedTransactionHash, expected }) => {
       const configWithHooks: CaatingaConfig = {
         ...config,
         postDeploy: [
@@ -253,7 +267,14 @@ describe("deploy command", () => {
       runPostDeployHooksMock.mockRejectedValue(failure);
       getFailedPostDeployHookMock.mockImplementation((error: unknown) =>
         error === failure
-          ? { contract: "counter", method, position, invokeCompleted, appliedInRun: position - 1 }
+          ? {
+              contract: "counter",
+              method,
+              position,
+              invokeCompleted,
+              appliedInRun: position - 1,
+              unconfirmedTransactionHash,
+            }
           : undefined
       );
       const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -266,7 +287,13 @@ describe("deploy command", () => {
         const logOutput = logSpy.mock.calls.map((call) => call[0]).join("\n");
         expect(warnOutput).toContain("Deploy succeeded, but post-deploy wiring failed.");
         expect(logOutput).toContain(expected);
-        if (invokeCompleted) {
+        if (unconfirmedTransactionHash) {
+          expect(warnOutput).toContain(`signed transaction ${unconfirmedTransactionHash}`);
+          expect(logOutput).toContain(
+            "continue with: npx ctg wire --network testnet --source alice --from 2"
+          );
+          expect(logOutput).not.toContain("Recover with:");
+        } else if (invokeCompleted) {
           expect(warnOutput).toContain("Check the on-chain state");
           expect(logOutput).not.toContain("Recover with:");
           expect(logOutput).not.toContain("--from 3");

@@ -7,6 +7,7 @@ import { checkBinary } from "../shell/check-binary.js";
 import { isTransientCaatingaFailure } from "../shell/is-transient-command-failure.js";
 import { runCommand } from "../shell/run-command.js";
 import { buildStellarNetworkArgs } from "../stellar-cli/build-stellar-network-args.js";
+import { parseSubmittedTransaction } from "../stellar-cli/parse-submitted-transaction.js";
 import { formatNamedCliArgs } from "./format-cli-args.js";
 import { readContract } from "./read-contract.js";
 import { resolveDeployArgs } from "./resolve-deploy-args.js";
@@ -48,6 +49,11 @@ export type FailedPostDeployHook = {
   invokeCompleted: boolean;
   /** Hooks this run applied before the failure (hooks skipped with `from` are not counted). */
   appliedInRun: number;
+  /**
+   * Set when the invoke failed after Stellar CLI signed this transaction (for example a timeout
+   * after submission), so it may have been applied on-chain. Check it before running the hook again.
+   */
+  unconfirmedTransactionHash?: string;
 };
 
 export type PostDeployHookResult = {
@@ -63,11 +69,52 @@ function isTransientHookFailure(error: unknown): boolean {
   return isTransientCaatingaFailure(error, CaatingaErrorCode.INVOKE_FAILED);
 }
 
+// The network rejects these before applying the transaction, so a signed one did not land.
+const REJECTED_BEFORE_APPLY_PATTERN = /tx_?bad_?seq|bad sequence|bad seq/i;
+
+/** Stellar CLI's stderr from a failed command, when the error carries it. */
+function failedCommandStderr(error: unknown): string {
+  const cause = error instanceof CaatingaError ? error.cause : error;
+  return typeof cause === "object" &&
+    cause !== null &&
+    "stderr" in cause &&
+    typeof cause.stderr === "string"
+    ? cause.stderr
+    : "";
+}
+
+/**
+ * Hash of a transaction Stellar CLI signed before the command failed, when the failure does not
+ * prove it was rejected. Such a transaction may have been applied, so it must not run again blindly.
+ */
+function unconfirmedTransactionHash(error: unknown): string | undefined {
+  const stderr = failedCommandStderr(error);
+  const hash = parseSubmittedTransaction(stderr)?.hash;
+  if (!hash) {
+    return undefined;
+  }
+
+  const text =
+    error instanceof CaatingaError ? `${error.message}\n${error.hint ?? ""}\n${stderr}` : stderr;
+  return REJECTED_BEFORE_APPLY_PATTERN.test(text) ? undefined : hash;
+}
+
 const failedHooks = new WeakMap<object, FailedPostDeployHook>();
 
-/** The hook a failed `runPostDeployHooks` call stopped at, for a `ctg wire --from` hint. */
+/**
+ * The hook a failed `runPostDeployHooks` call stopped at, for a `ctg wire --from` hint. Follows
+ * `cause` links, so an error that wraps the original still reports it.
+ */
 export function getFailedPostDeployHook(error: unknown): FailedPostDeployHook | undefined {
-  return typeof error === "object" && error !== null ? failedHooks.get(error) : undefined;
+  let current = error;
+  for (let depth = 0; depth < 10 && typeof current === "object" && current !== null; depth += 1) {
+    const failed = failedHooks.get(current);
+    if (failed) {
+      return failed;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
 }
 
 function hookLabel(hook: PostDeployHook): string {
@@ -207,12 +254,15 @@ export async function runPostDeployHooks(
       results.push(result);
     } catch (error) {
       if (typeof error === "object" && error !== null) {
+        const unconfirmedHash =
+          hook.kind === "read" || invokeCompleted ? undefined : unconfirmedTransactionHash(error);
         failedHooks.set(error, {
           contract: hook.contract,
           method: hook.method,
           position: index + 1,
           invokeCompleted,
           appliedInRun: index - startIndex,
+          ...(unconfirmedHash && { unconfirmedTransactionHash: unconfirmedHash }),
         });
       }
       throw error;
@@ -289,7 +339,9 @@ export async function runPostDeployHooks(
       async function invokeWithRetry(): Promise<{ stdout: string; stderr: string; all: string }> {
         return withRetries({
           delays: retryDelaysMs,
-          isRetryable: isTransientHookFailure,
+          // A transaction Stellar CLI already signed may have landed: retrying could apply it twice.
+          isRetryable: (error) =>
+            isTransientHookFailure(error) && unconfirmedTransactionHash(error) === undefined,
           onRetry: ({ attempt, maxAttempts, delayMs }) => {
             options.onTransientHookRetry?.({
               hook: {

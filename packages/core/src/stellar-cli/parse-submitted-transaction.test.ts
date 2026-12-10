@@ -26,6 +26,13 @@ describe("parseSubmittedTransaction", () => {
     });
   });
 
+  it("falls back to the explorer link when the signing line has another wording", () => {
+    const url = `https://stellar.expert/explorer/testnet/tx/${HASH}`;
+    const stderr = [`ℹ️  Signed transaction ${HASH}`, `🔗 ${url}`].join("\n");
+
+    expect(parseSubmittedTransaction(stderr)).toEqual({ hash: HASH, explorerUrl: url });
+  });
+
   it("returns undefined for a simulated (read-only) call", () => {
     expect(parseSubmittedTransaction("ℹ️  Simulating transaction…\n")).toBeUndefined();
     expect(parseSubmittedTransaction("")).toBeUndefined();

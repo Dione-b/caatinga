@@ -119,6 +119,114 @@ describe("runPostDeployHooks", () => {
     expect(retries).toEqual([{ attempt: 1, maxAttempts: 2, delayMs: 0 }]);
   });
 
+  describe("transactions Stellar CLI signed before failing", () => {
+    const SIGNED_HASH = "c5551fc3ca8f37dfbb5566680192d3124c811b09fb6e3e711b153f93d9a4aa4c";
+
+    function failAfterSigning(hint: string) {
+      return new CaatingaError(
+        "Command failed: stellar contract invoke",
+        CaatingaErrorCode.INVOKE_FAILED,
+        hint,
+        {
+          stderr: [
+            "ℹ️  Simulating transaction…",
+            `ℹ️  Signing transaction: ${SIGNED_HASH}`,
+            "🌎 Sending transaction…",
+          ].join("\n"),
+        }
+      );
+    }
+
+    it("does_not_retry_a_signed_transaction_that_timed_out_and_reports_its_hash", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          throw failAfterSigning("error: transaction submission timeout");
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({
+        config,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0, 0],
+      }).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ code: CaatingaErrorCode.INVOKE_FAILED });
+      expect(invokeCalls()).toHaveLength(1);
+      expect(getFailedPostDeployHook(error)).toMatchObject({
+        position: 1,
+        invokeCompleted: false,
+        unconfirmedTransactionHash: SIGNED_HASH,
+      });
+    });
+
+    it("still_retries_a_signed_transaction_rejected_with_bad_sequence", async () => {
+      let attempts = 0;
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          attempts += 1;
+          if (attempts === 1) {
+            throw failAfterSigning("transaction failed: TxBadSeq");
+          }
+          return { stdout: "ok", stderr: "", all: "ok" };
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      await expect(
+        runPostDeployHooks({ config, source: "alice", cwd: tmpDir, hookRetryDelaysMs: [0] })
+      ).resolves.toHaveLength(1);
+      expect(invokeCalls()).toHaveLength(2);
+    });
+
+    it("leaves_the_hash_out_when_nothing_was_signed", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          throw new CaatingaError(
+            "Command failed: stellar contract invoke",
+            CaatingaErrorCode.INVOKE_FAILED,
+            "simulation failed: contract trap",
+            { stderr: "ℹ️  Simulating transaction…" }
+          );
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({ config, source: "alice", cwd: tmpDir }).catch(
+        (caught: unknown) => caught
+      );
+
+      expect(getFailedPostDeployHook(error)).not.toHaveProperty("unconfirmedTransactionHash");
+    });
+  });
+
+  it("finds_the_failed_hook_through_a_wrapping_error", async () => {
+    runCommand.mockImplementation(async (command: string, args: string[]) => {
+      if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+        throw new CaatingaError(
+          "Command failed: stellar contract invoke",
+          CaatingaErrorCode.INVOKE_FAILED,
+          "simulation failed: contract trap"
+        );
+      }
+      return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+    });
+
+    const error = await runPostDeployHooks({ config, source: "alice", cwd: tmpDir }).catch(
+      (caught: unknown) => caught
+    );
+    const wrapped = new CaatingaError(
+      "Wiring failed",
+      CaatingaErrorCode.UNEXPECTED_ERROR,
+      undefined,
+      new Error("intermediate", { cause: error })
+    );
+
+    expect(getFailedPostDeployHook(wrapped)).toMatchObject({ position: 1, method: "set_minter" });
+    expect(getFailedPostDeployHook(new Error("unrelated"))).toBeUndefined();
+  });
+
   it("should_use_hook_source_override_when_provided", async () => {
     const configWithSourceOverride: CaatingaConfig = {
       ...config,

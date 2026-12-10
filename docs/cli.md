@@ -201,12 +201,16 @@ fail. `--from` resumes instead: it skips every hook before the one named, by `co
 For a hook that needs to run again, `ctg wire` and `ctg deploy` print its position, for example
 `ctg wire --network testnet --source deployer --from 2`. If an invoke returns successfully and its
 verification fails, check the on-chain state before deciding whether to continue: the CLI prints
-the command for the next hook, or says the failed hook was the last one. A value that matches no
-hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones, before any mainnet
-confirmation prompt.
+the command for the next hook, or says the failed hook was the last one. If an invoke fails after
+Stellar CLI signed its transaction (for example a timeout after submission), the CLI prints that
+transaction hash: look it up before running the hook again, since it may already be applied. A
+value that matches no hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones,
+before any mainnet confirmation prompt.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
-exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.
+exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`. A failure after
+Stellar CLI signed the transaction is not retried, except `TxBadSeq`, which the network rejects
+before applying anything.
 
 ## `ctg sync-env [--network testnet]`
 
