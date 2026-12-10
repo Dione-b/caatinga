@@ -109,20 +109,6 @@ export function registerStatusCommand(program: Command): void {
               logger.info(line);
             }
 
-            // `frontend` is optional: without it there are no bindings to check, so
-            // say so once (with the config hint, since `generate` cannot run without
-            // frontend.bindingsOutput) instead of warning for every contract.
-            if (
-              network.contracts.some(
-                (entry) => entry.deployed && entry.bindings.frontendUnconfigured
-              )
-            ) {
-              logger.info("Bindings skipped (no frontend configured).");
-              for (const hintLine of frontendBindingsConfigHint().split("\n")) {
-                logger.info(hintLine ? `  ${hintLine}` : "");
-              }
-            }
-
             const needsAttention = network.contracts.filter(
               (entry) =>
                 entry.deployed &&
@@ -137,6 +123,13 @@ export function registerStatusCommand(program: Command): void {
               logger.warn(
                 `${summary} — run: ${npxCli(`generate ${entry.name} --network ${network.network}`)}`
               );
+            }
+          }
+
+          if (!config.frontend) {
+            logger.info("Bindings skipped (no frontend configured).");
+            for (const hintLine of frontendBindingsConfigHint().split("\n")) {
+              logger.info(hintLine ? `  ${hintLine}` : "");
             }
           }
 
