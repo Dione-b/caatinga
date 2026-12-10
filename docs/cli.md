@@ -198,8 +198,9 @@ Hooks run one transaction each, so a hook that fails leaves the hooks before it 
 Running `ctg wire` again would repeat them, and a one-time call such as `initialize` would then
 fail. `--from` resumes instead: it skips every hook before the one named, by `contract.method`
 (first match) or by its 1-based position in run order (`postDeploy` first, then `postDeployRead`).
-When wiring fails, `ctg wire` and `ctg deploy` print the exact command, for example
-`ctg wire --network testnet --source deployer --from vault.configure`. A value that matches no
+For a hook that needs to run again, `ctg wire` and `ctg deploy` print its position, for example
+`ctg wire --network testnet --source deployer --from 2`. If an invoke returns successfully and its
+verification fails, check the on-chain state before deciding whether to continue at the next hook. A value that matches no
 hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with

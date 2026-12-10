@@ -473,13 +473,24 @@ describe("runPostDeployHooks", () => {
         contract: "coin",
         method: "set_minter",
         position: 2,
-        selector: "coin.set_minter",
+        invokeCompleted: false,
         appliedInRun: 1,
       });
       expect(invokedMethods()).toEqual(["initialize", "set_minter"]);
     });
 
-    it("should_use_the_position_as_selector_when_contract_method_repeats", async () => {
+    it("marks a completed invoke when verification fails", async () => {
+      const hook = { ...threeHooks.postDeploy![0], expect: "unexpected-result" };
+      const error = await runPostDeployHooks({
+        config: { ...threeHooks, postDeploy: [hook] },
+        source: "alice",
+        cwd: tmpDir,
+      }).catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ code: CaatingaErrorCode.POST_DEPLOY_VERIFY_FAILED });
+      expect(getFailedPostDeployHook(error)).toMatchObject({ position: 1, invokeCompleted: true });
+    });
+
+    it("should_report_the_correct_position_when_contract_method_repeats", async () => {
       runCommand.mockImplementation(async (command: string, args: string[]) => {
         if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
           if (invokeCalls().length === 2) {
@@ -507,7 +518,7 @@ describe("runPostDeployHooks", () => {
         hookRetryDelaysMs: [0],
       }).catch((caught: unknown) => caught);
 
-      expect(getFailedPostDeployHook(error)).toMatchObject({ position: 2, selector: "2" });
+      expect(getFailedPostDeployHook(error)).toMatchObject({ position: 2, invokeCompleted: false });
     });
   });
 });

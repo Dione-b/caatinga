@@ -11,7 +11,7 @@ import {
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
-import { hasPostDeployHooks, wireRecoveryCommand } from "../utils/post-deploy-hooks.js";
+import { hasPostDeployHooks, printWireRecovery } from "../utils/post-deploy-hooks.js";
 
 export function registerWireCommand(program: Command): void {
   program
@@ -76,8 +76,7 @@ export function registerWireCommand(program: Command): void {
             logger.warn(
               `Wiring stopped at hook ${failed.position} (${failed.contract}.${failed.method}); ${applied} before it applied in this run.`
             );
-            logger.info("Fix the cause, then resume from the failed hook:");
-            logger.info(`  ${wireRecoveryCommand(error, networkName, options.source)}`);
+            printWireRecovery(error, networkName, options.source);
           }
           throw error;
         }

@@ -206,51 +206,57 @@ describe("wire command", () => {
     }
   });
 
-  it("prints the exact resume command when a hook fails halfway", async () => {
-    loadConfigMock.mockResolvedValue({
-      ...baseConfig,
-      postDeploy: [
-        { contract: "coin", method: "initialize", args: {}, kind: "invoke" },
-        { contract: "coin", method: "set_minter", args: {}, kind: "invoke" },
-      ],
-    });
-    const failure = new Error("Command failed: stellar contract invoke");
-    runPostDeployHooksMock.mockRejectedValue(failure);
-    getFailedPostDeployHookMock.mockImplementation((error: unknown) =>
-      error === failure
-        ? {
-            contract: "coin",
-            method: "set_minter",
-            position: 2,
-            selector: "coin.set_minter",
-            appliedInRun: 1,
-          }
-        : undefined
-    );
-    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    try {
-      const program = new Command();
-      registerWireCommand(program);
-
-      await program.parseAsync(["node", "caatinga", "wire", "--source", "deployer"]);
-
-      const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
-      const logOutput = logSpy.mock.calls.map((call) => call[0]).join("\n");
-      expect(warnOutput).toContain(
-        "Wiring stopped at hook 2 (coin.set_minter); 1 hook before it applied in this run."
+  it.each([false, true])(
+    "prints recovery advice for invokeCompleted=%s",
+    async (invokeCompleted) => {
+      loadConfigMock.mockResolvedValue({
+        ...baseConfig,
+        postDeploy: [
+          { contract: "coin", method: "initialize", args: {}, kind: "invoke" },
+          { contract: "coin", method: "set_minter", args: {}, kind: "invoke" },
+        ],
+      });
+      const failure = new Error("Command failed: stellar contract invoke");
+      runPostDeployHooksMock.mockRejectedValue(failure);
+      getFailedPostDeployHookMock.mockImplementation((error: unknown) =>
+        error === failure
+          ? {
+              contract: "coin",
+              method: "set_minter",
+              position: 2,
+              invokeCompleted,
+              appliedInRun: 1,
+            }
+          : undefined
       );
-      expect(logOutput).toContain(
-        "wire --network testnet --source deployer --from coin.set_minter"
-      );
-      expect(process.exitCode).toBe(1);
-    } finally {
-      process.exitCode = undefined;
-      warnSpy.mockRestore();
-      logSpy.mockRestore();
-      errorSpy.mockRestore();
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+      try {
+        const program = new Command();
+        registerWireCommand(program);
+
+        await program.parseAsync(["node", "caatinga", "wire", "--source", "deployer"]);
+
+        const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
+        const logOutput = logSpy.mock.calls.map((call) => call[0]).join("\n");
+        expect(warnOutput).toContain(
+          "Wiring stopped at hook 2 (coin.set_minter); 1 hook before it applied in this run."
+        );
+        if (invokeCompleted) {
+          expect(warnOutput).toContain("Check the on-chain state");
+          expect(logOutput).not.toContain("--from 2");
+        } else {
+          expect(logOutput).toContain("wire --network testnet --source deployer --from 2");
+        }
+        expect(process.exitCode).toBe(1);
+      } finally {
+        process.exitCode = undefined;
+        warnSpy.mockRestore();
+        logSpy.mockRestore();
+        errorSpy.mockRestore();
+      }
     }
-  });
+  );
 });

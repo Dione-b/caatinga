@@ -44,8 +44,8 @@ export type FailedPostDeployHook = {
   method: string;
   /** 1-based position in run order. */
   position: number;
-  /** Shortest unambiguous value for `ctg wire --from`. */
-  selector: string;
+  /** The invoke returned successfully before verification failed. */
+  invokeCompleted: boolean;
   /** Hooks this run applied before the failure (hooks skipped with `from` are not counted). */
   appliedInRun: number;
 };
@@ -72,12 +72,6 @@ export function getFailedPostDeployHook(error: unknown): FailedPostDeployHook | 
 
 function hookLabel(hook: PostDeployHook): string {
   return `${hook.contract}.${hook.method}`;
-}
-
-function hookSelector(hooks: PostDeployHook[], index: number): string {
-  const label = hookLabel(hooks[index]);
-  const isUnique = hooks.filter((hook) => hookLabel(hook) === label).length === 1;
-  return isUnique ? label : String(index + 1);
 }
 
 function resolveFromIndex(hooks: PostDeployHook[], from: string): number {
@@ -189,15 +183,27 @@ export async function runPostDeployHooks(
 
   for (let index = startIndex; index < hooks.length; index += 1) {
     const hook = hooks[index];
+    let invokeCompleted = false;
     try {
-      results.push(await runHook(hook));
+      const result = await runHook(hook);
+      invokeCompleted = result.kind === "invoke";
+      const expected = await resolveHookExpect(hook, {
+        artifacts,
+        network: network.name,
+        hookSource: hook.source || source,
+        cwd,
+      });
+      if (expected !== undefined) {
+        assertExpect(result.result ?? "", expected, `"${hook.contract}.${hook.method}"`);
+      }
+      results.push(result);
     } catch (error) {
       if (typeof error === "object" && error !== null) {
         failedHooks.set(error, {
           contract: hook.contract,
           method: hook.method,
           position: index + 1,
-          selector: hookSelector(hooks, index),
+          invokeCompleted,
           appliedInRun: index - startIndex,
         });
       }
@@ -314,17 +320,6 @@ export async function runPostDeployHooks(
 
       const result = await invokeWithRetry();
       output = (result.stdout || result.all || "").trim();
-    }
-
-    const resolvedExpect = await resolveHookExpect(hook, {
-      artifacts,
-      network: network.name,
-      hookSource,
-      cwd,
-    });
-
-    if (resolvedExpect !== undefined) {
-      assertExpect(output, resolvedExpect, `"${hook.contract}.${hook.method}"`);
     }
 
     return {
