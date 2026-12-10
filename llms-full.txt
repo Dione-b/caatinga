@@ -133,7 +133,7 @@ Redeploy: `deploy --upgrade` records prior `contractId` in history (`upgradeType
 | `ctg build [contract]`       | Compile WASM with `stellar contract build`. Omit name = build all        | —                                                                                                                                                                                        |
 | `ctg deploy [contract]`      | Deploy, record artifacts, auto-generate bindings. Omit name = full graph | `--network`, `--source` (required), `--yes`, `--force`, `--upgrade`, `--if-changed`, `--dry-run`, `--no-deps`, `--verify-deps`, `--no-stale-check`, `--no-generate`, `--no-wire`, `--no-sync-env`, `--allow-dev-ceremony` |
 | `ctg upgrade <contract>`     | In-place WASM upgrade (auto-build, upload, invoke `upgrade --new_wasm_hash`) | `--network`, `--source` (required), `--yes`, `--if-changed`, `--expected-hash`, `--no-build`, `--generate`, `--sync-env`                                                             |
-| `ctg wire`                   | Run `postDeploy` + `postDeployRead` hooks (runs with only `postDeployRead` too) | `--network`, `--source` (required), `--yes`                                                                                                                                       |
+| `ctg wire`                   | Run `postDeploy` + `postDeployRead` hooks (runs with only `postDeployRead` too) | `--network`, `--source` (required), `--from <hook>` (first matching contract.method or 1-based position), `--yes`                                                                                                                                       |
 | `ctg sync-env`               | Write `frontend.envFile` from artifacts                                  | `--network`                                                                                                                                                                              |
 | `ctg generate [contract]`    | (Re)generate TypeScript bindings. Omit name = all deployed               | `--network`, `--strict-network`                                                                                                                                                          |
 | `ctg smoke`                  | Run configured read-only smoke checks with expect DSL                    | `--network`, `--source`                                                                                                                                                                  |
@@ -157,6 +157,8 @@ Redeploy: `deploy --upgrade` records prior `contractId` in history (`upgradeType
 | ------------------------------ | -------------------------------------- | --------------------------------------------------------------------------------------------- |
 | `ctg invoke <contract.method>` | Sign + submit a state-changing call    | `--network`, `--source` (required), `--yes`, `--no-resolve-aliases`, `[args...]`              |
 | `ctg read <contract.method>`   | Simulate a read-only call (no signing) | `--network`, `--source`, `--expect`, `--quiet`, `--summary`, `--no-resolve-aliases`, `[args...]` |
+
+After a submitted call, `ctg invoke` prints the transaction hash and the explorer URL when Stellar CLI reports them. Simulated calls omit transaction details.
 
 `read` / `smoke` `--source` defaults to `CAATINGA_SOURCE`, otherwise `alice` — except on mainnet, where it is required.
 
