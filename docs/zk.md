@@ -189,6 +189,11 @@ Both entrypoints live in the verifier scaffold, so enabling one does not remove 
 | `verify_proof`          | `vk`, `proof`, `pub_signals` | dynamic VK                           |
 | `verify_proof_embedded` | `proof`, `pub_signals`       | `ctg zk invoke <circuit> --embed-vk` |
 
+Both reject a public signal that is not below the BLS12-381 scalar field order `r` with the
+contract error `NonCanonicalSignal` (code 2). The host reduces scalars modulo `r`, so without
+this check a proof for `x` would also verify for `x + r`. snarkjs always writes canonical values
+to `public.json`, so `ctg zk invoke` is unaffected.
+
 ### Embedded VK (`--embed-vk`)
 
 `ctg zk build --embed-vk` writes `contracts/verifier/src/vk.rs` with real BLS12-381
