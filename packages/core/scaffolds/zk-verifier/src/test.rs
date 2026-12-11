@@ -6,8 +6,8 @@ use ark_serialize::CanonicalSerialize;
 use core::str::FromStr;
 use soroban_sdk::{
     crypto::bls12_381::{
-        Bls12381Fr as Fr, Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine,
-        G1_SERIALIZED_SIZE, G2_SERIALIZED_SIZE,
+        Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine, G1_SERIALIZED_SIZE,
+        G2_SERIALIZED_SIZE,
     },
     testutils::{Address as _, AuthorizedFunction, AuthorizedInvocation, MockAuth, MockAuthInvoke},
     Address, Bytes, Env, IntoVal, Symbol, Vec, U256,
@@ -15,6 +15,7 @@ use soroban_sdk::{
 
 use crate::{
     DataKey, Groth16Error, Groth16Verifier, Groth16VerifierClient, Proof, VerificationKey,
+    FR_MODULUS_BE,
 };
 
 fn g1_from_coords(env: &Env, x: &str, y: &str) -> G1Affine {
@@ -143,10 +144,7 @@ fn admin_and_upgrade_return_admin_not_set_without_an_admin() {
     );
 }
 
-#[test]
-fn test() {
-    let env = Env::default();
-
+fn multiplier_fixture(env: &Env) -> (VerificationKey, Proof) {
     let alphax = "851850525556173310373115880154698084608631105506432893865500290442025919078535925294035153152030470398262539759609";
     let alphay = "2637289349983507610125993281171282870664683328789064436670091381805667870657250691837988574635646688089951719927247";
 
@@ -172,15 +170,15 @@ fn test() {
     let ic1y = "2241039659097418315097403108596818813895651201896886552939297756980670248638746432560267634304593609165964274111037";
 
     let vk = VerificationKey {
-        alpha: g1_from_coords(&env, alphax, alphay),
-        beta: g2_from_coords(&env, betax1, betax2, betay1, betay2),
-        gamma: g2_from_coords(&env, gammax1, gammax2, gammay1, gammay2),
-        delta: g2_from_coords(&env, deltax1, deltax2, deltay1, deltay2),
+        alpha: g1_from_coords(env, alphax, alphay),
+        beta: g2_from_coords(env, betax1, betax2, betay1, betay2),
+        gamma: g2_from_coords(env, gammax1, gammax2, gammay1, gammay2),
+        delta: g2_from_coords(env, deltax1, deltax2, deltay1, deltay2),
         ic: Vec::from_array(
-            &env,
+            env,
             [
-                g1_from_coords(&env, ic0x, ic0y),
-                g1_from_coords(&env, ic1x, ic1y),
+                g1_from_coords(env, ic0x, ic0y),
+                g1_from_coords(env, ic1x, ic1y),
             ],
         ),
     };
@@ -195,18 +193,69 @@ fn test() {
     let pi_cy = "2028185281516938724429867827057869371578022471499780916652824405212207527699373814371051328341613972789943854539597";
 
     let proof = Proof {
-        a: g1_from_coords(&env, pi_ax, pi_ay),
-        b: g2_from_coords(&env, pi_bx1, pi_bx2, pi_by1, pi_by2),
-        c: g1_from_coords(&env, pi_cx, pi_cy),
+        a: g1_from_coords(env, pi_ax, pi_ay),
+        b: g2_from_coords(env, pi_bx1, pi_bx2, pi_by1, pi_by2),
+        c: g1_from_coords(env, pi_cx, pi_cy),
     };
+
+    (vk, proof)
+}
+
+#[test]
+fn test() {
+    let env = Env::default();
+    let (vk, proof) = multiplier_fixture(&env);
 
     let client = create_client(&env);
 
-    let output = Vec::from_array(&env, [Fr::from_u256(U256::from_u32(&env, 33))]);
+    let output = Vec::from_array(&env, [U256::from_u32(&env, 33)]);
     let res = client.verify_proof(&vk, &proof, &output);
     assert_eq!(res, true);
 
-    let bad_output = Vec::from_array(&env, [Fr::from_u256(U256::from_u32(&env, 22))]);
+    let bad_output = Vec::from_array(&env, [U256::from_u32(&env, 22)]);
     let res = client.verify_proof(&vk, &proof, &bad_output);
     assert_eq!(res, false);
+}
+
+fn fr_modulus(env: &Env) -> U256 {
+    U256::from_be_bytes(env, &Bytes::from_array(env, &FR_MODULUS_BE))
+}
+
+#[test]
+fn rejects_signal_aliased_by_the_field_order() {
+    let env = Env::default();
+    let (vk, proof) = multiplier_fixture(&env);
+    let client = create_client(&env);
+
+    // 33 + r reduces to 33 inside the host, so without the range check the
+    // proof for 33 would verify for this value too.
+    let aliased = U256::from_u32(&env, 33).add(&fr_modulus(&env));
+    let output = Vec::from_array(&env, [aliased]);
+
+    assert_eq!(
+        client.try_verify_proof(&vk, &proof, &output),
+        Err(Ok(Groth16Error::NonCanonicalSignal))
+    );
+}
+
+#[test]
+fn accepts_signals_up_to_r_minus_one() {
+    let env = Env::default();
+    let (vk, proof) = multiplier_fixture(&env);
+    let client = create_client(&env);
+    let r = fr_modulus(&env);
+
+    // r - 1 is the largest canonical value: it passes the range check and is
+    // then rejected by the pairing, since the proof is for 33.
+    let largest = Vec::from_array(&env, [r.sub(&U256::from_u32(&env, 1))]);
+    assert_eq!(
+        client.try_verify_proof(&vk, &proof, &largest),
+        Ok(Ok(false))
+    );
+
+    let at_modulus = Vec::from_array(&env, [r]);
+    assert_eq!(
+        client.try_verify_proof(&vk, &proof, &at_modulus),
+        Err(Ok(Groth16Error::NonCanonicalSignal))
+    );
 }
