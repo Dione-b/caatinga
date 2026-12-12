@@ -1,3 +1,4 @@
+import path from "node:path";
 import { type Command } from "commander";
 import {
   assertProtocolForZk,
@@ -5,11 +6,11 @@ import {
   loadConfig,
   resolveNetwork,
 } from "@caatinga/core";
-import { assertDevCeremonyAllowed, invokeVerifier } from "@caatinga/zk";
+import { assertDevCeremonyAllowed, embeddedVkSourcePath, invokeVerifier } from "@caatinga/zk";
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
-import { resolveZkCircuit } from "../utils/zk-circuit.js";
+import { resolveEmbeddedVerifier, resolveZkCircuit } from "../utils/zk-circuit.js";
 import { getOrCreateZkCommand } from "./zk.command.js";
 import { assertEmbedVkInvokeSupported } from "../utils/zk-guardrails.js";
 
@@ -43,10 +44,17 @@ export function registerZkInvokeCommand(program: Command): void {
         }
       ) => {
         await runCliAction(async () => {
-          assertEmbedVkInvokeSupported({ embedVk: Boolean(options.embedVk) });
-
           const config = await loadConfig();
-          const { name, circuit, artifactsDir, artifacts } = resolveZkCircuit(config, circuitName);
+          const target = resolveZkCircuit(config, circuitName);
+          const { name, circuit, artifactsDir, artifacts } = target;
+          if (options.embedVk) {
+            const verifier = resolveEmbeddedVerifier(config, target);
+            assertEmbedVkInvokeSupported({
+              embedVk: true,
+              verifierSrcDir: path.dirname(embeddedVkSourcePath(undefined, verifier.path)),
+              verifierContract: verifier.name,
+            });
+          }
           if (!circuit.verifierContract) {
             throw new Error(`Verifier contract not configured for circuit "${name}"`);
           }

@@ -68,7 +68,11 @@ export function generateVkRust(rawJson: string): string {
 }
 
 /** Writes `vk.rs` into the verifier contract from a `verification_key.json`. */
-export async function writeEmbeddedVk(vkPath: string, cwd?: string): Promise<void> {
+export async function writeEmbeddedVk(
+  vkPath: string,
+  cwd?: string,
+  verifierPath?: string
+): Promise<void> {
   const rustSource = generateVkRust(await readFile(vkPath, "utf8"));
-  await writeFile(embeddedVkSourcePath(cwd), rustSource, "utf8");
+  await writeFile(embeddedVkSourcePath(cwd, verifierPath), rustSource, "utf8");
 }

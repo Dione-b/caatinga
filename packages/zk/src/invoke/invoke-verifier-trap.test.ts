@@ -38,9 +38,9 @@ afterEach(async () => {
   await rm(cwd, { recursive: true, force: true });
 });
 
-function invoke(embedVk: boolean) {
+function invoke(embedVk: boolean, verifierContract = "verifier", config = {} as CaatingaConfig) {
   return invokeVerifier({
-    verifierContract: "verifier",
+    verifierContract,
     network: "testnet",
     sourceAccount: "alice",
     proofPath: "proof.json",
@@ -48,7 +48,7 @@ function invoke(embedVk: boolean) {
     publicSignalsPath: "public.json",
     embedVk,
     cwd,
-    config: {} as CaatingaConfig,
+    config,
   });
 }
 
@@ -96,6 +96,35 @@ describe("invokeVerifier against a verifier that still has the placeholder key",
       hint: expect.stringContaining("ctg upgrade verifier --source <admin>"),
     });
     expect(error.hint).not.toContain("--embed-vk");
+  });
+
+  it("uses the configured verifier crate in the diagnosis", async () => {
+    await writeLocalVk("// PLACEHOLDER verification key shipped with the scaffold.\n");
+    const customSrc = path.join(cwd, "crates", "custom", "src");
+    await mkdir(customSrc, { recursive: true });
+    await writeFile(path.join(customSrc, "vk.rs"), "pub fn embedded_vk() {}\n");
+    trap();
+
+    const config: CaatingaConfig = {
+      project: "custom-verifier",
+      defaultNetwork: "testnet",
+      networks: {
+        testnet: { rpcUrl: "https://rpc.example", networkPassphrase: "test network" },
+      },
+      contracts: {
+        custom: {
+          path: "crates/custom",
+          wasm: "./custom.wasm",
+          dependsOn: [],
+          deployArgs: {},
+        },
+      },
+    };
+    const error = (await invoke(true, "custom", config).catch((e: unknown) => e)) as CaatingaError;
+
+    expect(error.hint).toContain("crates/custom/src/vk.rs");
+    expect(error.hint).toContain("ctg upgrade custom");
+    expect(error.hint).not.toContain("ctg zk build");
   });
 
   it("should_keep_the_trap_in_the_hint_and_the_original_error_as_cause", async () => {

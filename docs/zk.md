@@ -53,7 +53,7 @@ Walkthrough: [ZK project](./tutorials/zk-project.md). Command loop: [Cheatsheet 
 | `ctg zk init [project] --force`                      | Overwrite existing scaffold files.                                                                                                                         |
 | `ctg zk build [circuit]`                             | Compile Circom (`-p bls12381`) and run dev trusted setup. Imported ceremony artifacts are reused when present.                                             |
 | `ctg zk build [circuit] -n, --network <name>`        | Network the artifacts are meant for (defaults to `defaultNetwork`); the mainnet guardrail checks this network.                                             |
-| `ctg zk build [circuit] --embed-vk`                  | Also emit `contracts/verifier/src/vk.rs`, enabling the `verify_proof_embedded` entrypoint.                                                                 |
+| `ctg zk build [circuit] --embed-vk`                  | Emit `src/vk.rs` in the circuit’s configured verifier crate for `verify_proof_embedded`.                                                                   |
 | `ctg zk build [circuit] --allow-dev-ceremony`        | Allow dev-ceremony artifacts on mainnet (not for production).                                                                                              |
 | `ctg zk import-ceremony [circuit] --ceremony <path>` | Replace dev artifacts with an external MPC ceremony's `circuit_final.zkey` + `verification_key.json`, pinned by sha256.                                    |
 | `ctg zk verify-ceremony [circuit]`                   | Offline check of an import: artifact hashes, `snarkjs zkey verify`, and the VK against the zkey.                                                           |
@@ -191,11 +191,16 @@ Both entrypoints live in the verifier scaffold, so enabling one does not remove 
 
 ### Embedded VK (`--embed-vk`)
 
-`ctg zk build --embed-vk` writes `contracts/verifier/src/vk.rs` with real BLS12-381
-coordinates from `verification_key.json`, and the verifier gains a
-`verify_proof_embedded` entrypoint. Re-run the command after circuit changes to regenerate
-the file — the CLI rejects `--embed-vk` invokes while `vk.rs` is still the scaffold
-placeholder or absent (`CAATINGA_ZK_EMBED_VK_UNSUPPORTED`).
+`ctg zk build <circuit> --embed-vk` writes BLS12-381 coordinates from the circuit’s
+`verification_key.json` to `src/vk.rs` under `contracts[verifierContract].path`. Set
+`zk.circuits.<circuit>.verifierContract` to a configured contract with an existing `src`
+directory. The CLI checks the path before compiling.
+
+For several circuits, configure a separate verifier crate for each embedded key. A
+verifier crate has one `src/vk.rs` file, so circuits configured with the same crate share
+that file. Re-run the build after circuit changes. `ctg zk invoke --embed-vk` checks the
+same file and reports `CAATINGA_ZK_EMBED_VK_UNSUPPORTED` if it is missing or still the
+scaffold placeholder.
 
 The key is compiled into the contract, so enabling it means shipping new verifier WASM. The
 verifier scaffold is admin-gated and upgradeable, so `ctg upgrade` swaps the WASM **in place
