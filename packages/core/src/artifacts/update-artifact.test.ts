@@ -174,4 +174,54 @@ describe("updateArtifact", () => {
       })
     );
   });
+
+  it("rollback_keeps_superseded_contract_in_history", () => {
+    const artifacts: CaatingaArtifacts = {
+      project: "app",
+      version: 2,
+      networks: {
+        testnet: {
+          contracts: {
+            counter: {
+              contractId: "CNEW",
+              wasmHash: "new",
+              deployedAt: "2026-06-22T00:00:00.000Z",
+              sourcePath: "./contracts/counter",
+              wasmPath: "./target/counter.wasm",
+              dependencies: [],
+              resolvedDeployArgs: {},
+              history: [
+                {
+                  contractId: "COLD",
+                  wasmHash: "old",
+                  deployedAt: "2026-06-21T00:00:00.000Z",
+                  supersededAt: "2026-06-22T00:00:00.000Z",
+                  reason: "force-redeploy",
+                },
+              ],
+            },
+          },
+          dependencyGraph: {},
+        },
+      },
+    };
+
+    const restored = restoreArtifactFromHistory({
+      artifacts,
+      networkName: "testnet",
+      contractName: "counter",
+      contractId: "COLD",
+    });
+
+    const counter = restored.networks.testnet.contracts.counter;
+    expect(counter.contractId).toBe("COLD");
+    expect(counter.wasmHash).toBe("old");
+    expect(counter.history).toHaveLength(2);
+    expect(counter.history?.[1]).toMatchObject({
+      contractId: "CNEW",
+      wasmHash: "new",
+      deployedAt: "2026-06-22T00:00:00.000Z",
+      reason: "rollback",
+    });
+  });
 });
