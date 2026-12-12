@@ -379,6 +379,17 @@ The weekly `zk-smoke` job re-runs the benchmark and publishes the table in its j
 and in the `zk-testnet-smoke-artifacts` upload. For your own circuit, simulate the real call:
 `stellar contract invoke --send=no -- verify_proof ...`.
 
+### Hashes shared between a circuit and application
+
+`ctg zk build` targets the BLS12-381 scalar field. The standard Poseidon implementations
+in `circomlib` and `circomlibjs` use parameters for BN254. A circuit can compile for BLS12-381
+and still disagree with the BN254 hash computed by your application.
+
+Choose a Poseidon implementation with BLS12-381 parameters on both sides. Match the
+parameter set, input arity, input order and field encoding. Compare a known input and
+digest through the circuit witness and your application before generating proofs or
+constructing a Merkle tree.
+
 ### Live-network checks
 
 The same job checks that the deployed verifier **rejects** an invalid proof, altered public
