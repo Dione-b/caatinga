@@ -52,22 +52,21 @@ async function resolveSmokeExpect(
     cwd: string;
   }
 ): Promise<ExpectSpec | undefined> {
-  if (read.expect === undefined) {
-    return { matcher: "reachable" };
+  const expect = read.expect ?? { matcher: "reachable" };
+  const value = typeof expect === "string" ? expect : expect.value;
+  if (typeof value !== "string" || !value.includes("${")) {
+    return expect;
   }
 
-  if (typeof read.expect === "string" && read.expect.includes("${")) {
-    const resolved = await resolveDeployArgs({
-      deployArgs: { expected: read.expect },
-      artifacts: options.artifacts,
-      network: options.network,
-      source: options.source,
-      cwd: options.cwd,
-    });
-    return String(resolved.expected);
-  }
-
-  return read.expect;
+  const resolved = await resolveDeployArgs({
+    deployArgs: { expected: value },
+    artifacts: options.artifacts,
+    network: options.network,
+    source: options.source,
+    cwd: options.cwd,
+  });
+  const expected = String(resolved.expected);
+  return typeof expect === "string" ? expected : { ...expect, value: expected };
 }
 
 export async function runSmokeReads(options: RunSmokeReadsOptions): Promise<SmokeReadResult[]> {
