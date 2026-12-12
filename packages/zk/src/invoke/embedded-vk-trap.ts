@@ -1,6 +1,6 @@
 import { CaatingaError, CaatingaErrorCode } from "@caatinga/core";
 import { readFile } from "node:fs/promises";
-import { embeddedVkSourcePath } from "../artifacts/zk-paths.js";
+import path from "node:path";
 import { isPlaceholderEmbeddedVk } from "../build/embedded-vk.js";
 import { collectErrorText } from "../errors/error-text.js";
 
@@ -44,14 +44,16 @@ export function embeddedVkTrapLines(error: unknown): string[] {
  */
 export async function embeddedVkTrapError(
   verifierContract: string,
-  cwd: string,
+  vkPath: string,
   cause: unknown,
   trapLines: string[]
 ): Promise<CaatingaError> {
   const message = `${EMBEDDED_VK_METHOD} trapped on "${verifierContract}", most likely because the deployed verifier still carries the placeholder verification key.`;
-  const nextStep = (await localVkIsPlaceholder(cwd))
-    ? "contracts/verifier/src/vk.rs is still the placeholder. Run `ctg zk build <circuit> --embed-vk`, then `ctg build verifier` and `ctg upgrade verifier --source <admin>`, then invoke again (a verifier deployed without an upgrade entrypoint needs one `ctg deploy verifier --upgrade`)."
-    : "contracts/verifier/src/vk.rs has a real key, so the deployed contract is likely older than it. Run `ctg build verifier` and `ctg upgrade verifier --source <admin>`, then invoke again (a verifier deployed without an upgrade entrypoint needs one `ctg deploy verifier --upgrade`). If it still traps, the panic comes from the contract code itself.";
+  const displayPath = path.relative(process.cwd(), vkPath);
+  const rebuild = `Run \`ctg build ${verifierContract}\` and \`ctg upgrade ${verifierContract} --source <admin>\`, then invoke again (a verifier deployed without an upgrade entrypoint needs one \`ctg deploy ${verifierContract} --upgrade\`).`;
+  const nextStep = (await localVkIsPlaceholder(vkPath))
+    ? `"${displayPath}" is missing or still the placeholder. Run \`ctg zk build <circuit> --embed-vk\` first. ${rebuild}`
+    : `"${displayPath}" has a real key, so the deployed contract is likely older than it. ${rebuild} If it still traps, the panic may come from the contract code itself.`;
   return new CaatingaError(
     message,
     CaatingaErrorCode.ZK_EMBED_VK_UNSUPPORTED,
@@ -60,9 +62,9 @@ export async function embeddedVkTrapError(
   );
 }
 
-async function localVkIsPlaceholder(cwd: string): Promise<boolean> {
+async function localVkIsPlaceholder(vkPath: string): Promise<boolean> {
   try {
-    return isPlaceholderEmbeddedVk(await readFile(embeddedVkSourcePath(cwd), "utf8"));
+    return isPlaceholderEmbeddedVk(await readFile(vkPath, "utf8"));
   } catch {
     // No vk.rs at all means it was never generated either.
     return true;
