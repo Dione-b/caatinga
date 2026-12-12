@@ -72,11 +72,41 @@ describe("zk verify-ceremony command", () => {
       await createProgram().parseAsync(["node", "caatinga", "zk", "verify-ceremony"]);
 
       expect(verifyCeremonyMock).toHaveBeenCalledWith(
-        expect.objectContaining({ artifactsDir: ".artifacts/zk/main" })
+        expect.objectContaining({ artifactsDir: ".artifacts/zk/main", stamp: true })
       );
       const output = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
       expect(output).toContain("snarkjs zkey verify");
       expect(output).toContain("multiplier-2026");
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("should_not_stamp_ceremony_json_with_no_stamp", async () => {
+    verifyCeremonyMock.mockResolvedValue({
+      manifest,
+      mismatches: [],
+      zkey: "verified",
+      verificationKeyMatchesZkey: true,
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createProgram().parseAsync([
+        "node",
+        "caatinga",
+        "zk",
+        "verify-ceremony",
+        "main",
+        "--no-stamp",
+      ]);
+
+      expect(verifyCeremonyMock).toHaveBeenCalledWith(
+        expect.objectContaining({ artifactsDir: ".artifacts/zk/main", stamp: false })
+      );
+      const output = logSpy.mock.calls.map((call) => String(call[0])).join("\n");
+      expect(output).toContain("ceremony.json left unchanged");
       expect(process.exitCode).toBeUndefined();
     } finally {
       logSpy.mockRestore();

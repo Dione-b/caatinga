@@ -178,7 +178,7 @@ Redeploy: `deploy --upgrade` records prior `contractId` in history (`upgradeType
 | ---------------------------------- | -------------------------------------------------- | ---------------------------- |
 | `ctg zk build [circuit]`           | Compile Circom + trusted setup (reuses imported MPC artifacts) | `--embed-vk`, `--network` (target of the mainnet guard; defaults to `defaultNetwork`), `--allow-dev-ceremony` |
 | `ctg zk import-ceremony [circuit]` | Import an external MPC ceremony; pins sha256 of zkey, VK, ptau, r1cs, wasm | `-c, --ceremony <path>` (required), `--source-url`, `--ceremony-name`, `--participants`, `--retrieved-at` |
-| `ctg zk verify-ceremony [circuit]` | Offline check: re-hash pinned artifacts, `snarkjs zkey verify`, VK ⇔ zkey; stamps `verifiedAt` | — |
+| `ctg zk verify-ceremony [circuit]` | Offline check: re-hash pinned artifacts, `snarkjs zkey verify`, VK ⇔ zkey; stamps `verifiedAt` | `--no-stamp` (read-only: leaves `ceremony.json` unchanged) |
 | `ctg zk prove [circuit]`           | Generate `proof.json` + `public.json`              | `--debug`                    |
 | `ctg zk invoke [circuit]`          | Call on-chain `verify_proof` (dynamic VK)          | `--source` (required), `--network`, `--yes`, `--allow-dev-ceremony` |
 | `ctg zk invoke [circuit] --embed-vk` | Call `verify_proof_embedded` (baked-in VK)       | `--source`, `--network`      |

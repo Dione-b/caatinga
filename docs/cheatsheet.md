@@ -184,6 +184,7 @@ npx ctg zk prove main
 npx ctg zk invoke main --source alice
 npx ctg zk import-ceremony main --ceremony <dir>   # audited MPC → lifts mainnet block
 npx ctg zk verify-ceremony main                    # offline: hashes, zkey verify, VK
+npx ctg zk verify-ceremony main --no-stamp         # same, without rewriting ceremony.json
 ```
 
 Freeze the circuit and bake the key in:

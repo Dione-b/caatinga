@@ -13,7 +13,11 @@ export function registerZkVerifyCeremonyCommand(program: Command): void {
     .description(
       "Re-check an imported MPC ceremony offline: artifact hashes, snarkjs zkey verify, and the verification key"
     )
-    .action(async (circuitName: string | undefined) => {
+    .option(
+      "--no-stamp",
+      "Verify read-only: do not write verifiedAt to ceremony.json (CI, auditing a fresh clone)"
+    )
+    .action(async (circuitName: string | undefined, options: { stamp: boolean }) => {
       await runCliAction(async () => {
         const config = await loadConfig();
         const { name, artifactsDir } = resolveZkCircuit(config, circuitName);
@@ -22,6 +26,7 @@ export function registerZkVerifyCeremonyCommand(program: Command): void {
         const result = await verifyCeremony({
           artifactsDir,
           progress: createZkInstallProgress(),
+          stamp: options.stamp,
         });
 
         logger.success("Artifact hashes match ceremony.json");
@@ -35,6 +40,9 @@ export function registerZkVerifyCeremonyCommand(program: Command): void {
           );
         }
         logger.success("verification_key.json matches the key exported from the zkey");
+        if (!options.stamp) {
+          logger.info("ceremony.json left unchanged (--no-stamp): verifiedAt was not recorded.");
+        }
 
         for (const mismatch of result.mismatches) {
           logger.warn(
