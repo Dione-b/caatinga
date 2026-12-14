@@ -1,11 +1,13 @@
 import { type Command } from "commander";
 import {
   assertProtocolForZk,
+  CaatingaError,
+  CaatingaErrorCode,
   formatNetworkOrigin,
   loadConfig,
   resolveNetwork,
 } from "@caatinga/core";
-import { assertDevCeremonyAllowed, invokeVerifier } from "@caatinga/zk";
+import { assertDevCeremonyAllowed, assertInvokeInputs, invokeVerifier } from "@caatinga/zk";
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
@@ -48,8 +50,21 @@ export function registerZkInvokeCommand(program: Command): void {
           const config = await loadConfig();
           const { name, circuit, artifactsDir, artifacts } = resolveZkCircuit(config, circuitName);
           if (!circuit.verifierContract) {
-            throw new Error(`Verifier contract not configured for circuit "${name}"`);
+            throw new CaatingaError(
+              `Verifier contract not configured for circuit "${name}"`,
+              CaatingaErrorCode.INVALID_CONFIG,
+              `Set zk.circuits.${name}.verifierContract in caatinga.config.ts to the verifier's contract name.`
+            );
           }
+
+          // Before any network call: invoking ahead of `ctg zk prove` names the missing step.
+          await assertInvokeInputs({
+            circuitName: name,
+            proofPath: artifacts.proof,
+            publicSignalsPath: artifacts.publicSignals,
+            verificationKeyPath: artifacts.verificationKey,
+            embedVk: Boolean(options.embedVk),
+          });
 
           const network = resolveNetwork(config, options.network);
           const { name: networkName, config: networkConfig } = network;
@@ -87,6 +102,7 @@ export function registerZkInvokeCommand(program: Command): void {
 
           const result = await invokeVerifier({
             verifierContract: circuit.verifierContract,
+            circuitName: name,
             network: networkName,
             sourceAccount: options.source,
             proofPath: artifacts.proof,

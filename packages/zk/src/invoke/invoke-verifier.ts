@@ -2,6 +2,7 @@ import { invokeContract, loadConfig, readArtifacts, type CaatingaConfig } from "
 import path from "node:path";
 import { readJsonFile } from "../artifacts/files.js";
 import { ZkError } from "../errors/ZkError.js";
+import { assertInvokeInputs } from "../artifacts/step-artifacts.js";
 import type { SnarkjsProof } from "../serialization/serialize-proof.js";
 import type { SnarkjsVk } from "../serialization/serialize-vk.js";
 import {
@@ -13,6 +14,8 @@ import { buildStellarVerifyProofArgs } from "./verify-proof-args.js";
 
 export type InvokeVerifierOptions = {
   verifierContract: string;
+  /** Circuit name used in the "run this step first" hint; defaults to `<circuit>`. */
+  circuitName?: string;
   network: string;
   sourceAccount: string;
   proofPath: string;
@@ -35,6 +38,14 @@ export async function invokeVerifier(
   options: InvokeVerifierOptions
 ): Promise<InvokeVerifierResult> {
   const cwd = options.cwd ?? process.cwd();
+  await assertInvokeInputs({
+    circuitName: options.circuitName ?? "<circuit>",
+    proofPath: path.resolve(cwd, options.proofPath),
+    publicSignalsPath: path.resolve(cwd, options.publicSignalsPath),
+    verificationKeyPath: path.resolve(cwd, options.vkPath),
+    embedVk: options.embedVk,
+    cwd,
+  });
   const config = options.config ?? (await loadConfig({ cwd }));
   const proof = await readJsonFile<SnarkjsProof>(path.resolve(cwd, options.proofPath));
   const publicSignals = await readJsonFile<string[]>(path.resolve(cwd, options.publicSignalsPath));

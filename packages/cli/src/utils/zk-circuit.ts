@@ -1,4 +1,4 @@
-import type { CaatingaConfig } from "@caatinga/core";
+import { CaatingaError, CaatingaErrorCode, type CaatingaConfig } from "@caatinga/core";
 import { zkArtifactPaths, zkArtifactsDir, type ZkArtifactPaths } from "@caatinga/zk";
 
 type ZkCircuitConfig = NonNullable<CaatingaConfig["zk"]>["circuits"][string];
@@ -19,12 +19,20 @@ export function resolveZkCircuit(config: CaatingaConfig, circuitName?: string): 
   const circuits = config.zk?.circuits ?? {};
   const name = circuitName ?? Object.keys(circuits)[0];
   if (name === undefined) {
-    throw new Error("No ZK circuits configured in caatinga.config.ts");
+    throw new CaatingaError(
+      "No ZK circuits configured in caatinga.config.ts",
+      CaatingaErrorCode.INVALID_CONFIG,
+      "Run `ctg zk init` to add a circuit, or add one under zk.circuits in caatinga.config.ts."
+    );
   }
 
   const circuit = circuits[name];
   if (!circuit) {
-    throw new Error(`Circuit "${name}" not found in caatinga.config.ts`);
+    throw new CaatingaError(
+      `Circuit "${name}" not found in caatinga.config.ts`,
+      CaatingaErrorCode.INVALID_CONFIG,
+      `Configured circuits: ${Object.keys(circuits).join(", ")}.`
+    );
   }
 
   const artifactsDir = zkArtifactsDir(name);

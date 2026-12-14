@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
-import { CaatingaErrorCode } from "@caatinga/core";
+import { CaatingaError, CaatingaErrorCode } from "@caatinga/core";
 import { registerZkInvokeCommand } from "./zk-invoke.command.js";
 
 const invokeVerifierMock = vi.hoisted(() => vi.fn());
 const assertDevCeremonyAllowedMock = vi.hoisted(() => vi.fn());
+const assertInvokeInputsMock = vi.hoisted(() => vi.fn());
 const mockConfig = vi.hoisted(() => ({
   project: "zk-app",
   defaultNetwork: "testnet",
@@ -48,6 +49,7 @@ vi.mock("@caatinga/zk", async () => {
     ...actual,
     invokeVerifier: invokeVerifierMock,
     assertDevCeremonyAllowed: assertDevCeremonyAllowedMock,
+    assertInvokeInputs: assertInvokeInputsMock,
   };
 });
 
@@ -74,6 +76,8 @@ describe("zk invoke command", () => {
     invokeVerifierMock.mockReset();
     assertDevCeremonyAllowedMock.mockReset();
     assertDevCeremonyAllowedMock.mockResolvedValue(undefined);
+    assertInvokeInputsMock.mockReset();
+    assertInvokeInputsMock.mockResolvedValue(undefined);
     process.exitCode = undefined;
     // The protocol pre-flight queries the network; stub it so the tests stay
     // offline and deterministic instead of hitting real RPC endpoints.
@@ -96,6 +100,33 @@ describe("zk invoke command", () => {
     fetchSpy = undefined;
   });
 
+  it("stops before any network call when the proof has not been generated", async () => {
+    assertInvokeInputsMock.mockRejectedValue(
+      new CaatingaError(
+        "Missing ZK artifacts: .artifacts/zk/main/proof.json, .artifacts/zk/main/public.json",
+        CaatingaErrorCode.ARTIFACT_NOT_FOUND,
+        "Run `ctg zk prove main` first."
+      )
+    );
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const program = new Command();
+    program.exitOverride();
+    registerZkInvokeCommand(program);
+
+    try {
+      await program.parseAsync(["node", "caatinga", "zk", "invoke", "--source", "alice"]);
+
+      const output = errorSpy.mock.calls.map((call) => String(call[0])).join("\n");
+      expect(output).toContain("Code: CAATINGA_ARTIFACT_NOT_FOUND");
+      expect(output).toContain("Run `ctg zk prove main` first.");
+      expect(process.exitCode).toBe(1);
+      expect(assertDevCeremonyAllowedMock).not.toHaveBeenCalled();
+      expect(invokeVerifierMock).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it("delegates to invokeVerifier", async () => {
     const program = new Command();
     program.exitOverride();
@@ -114,8 +145,17 @@ describe("zk invoke command", () => {
       operation: "ctg zk invoke main",
     });
 
+    expect(assertInvokeInputsMock).toHaveBeenCalledWith({
+      circuitName: "main",
+      proofPath: ".artifacts/zk/main/proof.json",
+      publicSignalsPath: ".artifacts/zk/main/public.json",
+      verificationKeyPath: ".artifacts/zk/main/verification_key.json",
+      embedVk: false,
+    });
+
     expect(invokeVerifierMock).toHaveBeenCalledWith({
       verifierContract: "verifier",
+      circuitName: "main",
       network: "testnet",
       sourceAccount: "alice",
       proofPath: ".artifacts/zk/main/proof.json",
