@@ -1,3 +1,4 @@
+import chalk from "chalk";
 import { Command, Help } from "commander";
 import { registerBuildCommand } from "./commands/build.command.js";
 import { registerDeployCommand } from "./commands/deploy.command.js";
@@ -58,20 +59,22 @@ export function createProgram(): Command {
         const commandList = cmd.commands;
         const result: string[] = [];
 
-        result.push(helper.commandDescription(cmd));
+        const name = cmd.name();
+
+        result.push(chalk.bold(helper.commandDescription(cmd)));
         result.push("");
-        result.push(helper.commandUsage(cmd));
+        result.push(`${chalk.bold("Usage:")} ${helper.commandUsage(cmd)}`);
         result.push("");
-        result.push("Commands (by domain):");
+        result.push(chalk.bold("Commands (by domain):"));
 
         for (const [groupName, commandNames] of Object.entries(categories)) {
           const matchedCommands = commandList.filter((c) => commandNames.includes(c.name()));
           if (matchedCommands.length > 0) {
-            result.push(`\n  ${groupName}:`);
+            result.push(`\n  ${chalk.yellow(`${groupName}:`)}`);
             for (const subCmd of matchedCommands) {
               const term = subCmd.name();
               const description = helper.commandDescription(subCmd);
-              result.push(`    ${term.padEnd(20)} ${description}`);
+              result.push(`    ${chalk.cyan(term.padEnd(20))} ${description}`);
             }
           }
         }
@@ -79,18 +82,18 @@ export function createProgram(): Command {
         const allConfiguredNames = Object.values(categories).flat();
         const otherCommands = commandList.filter((c) => !allConfiguredNames.includes(c.name()));
         if (otherCommands.length > 0) {
-          result.push(`\n  Other Commands:`);
+          result.push(`\n  ${chalk.yellow("Other Commands:")}`);
           for (const subCmd of otherCommands) {
             const term = subCmd.name();
             const description = helper.commandDescription(subCmd);
-            result.push(`    ${term.padEnd(20)} ${description}`);
+            result.push(`    ${chalk.cyan(term.padEnd(20))} ${description}`);
           }
         }
 
         result.push("");
         const optionTermLength = helper.longestOptionTermLength(cmd, helper);
         if (optionTermLength > 0) {
-          result.push("Options:");
+          result.push(chalk.bold("Options:"));
           const visibleOptions = helper.visibleOptions(cmd);
           for (const option of visibleOptions) {
             const term = helper.optionTerm(option);
@@ -98,6 +101,14 @@ export function createProgram(): Command {
             result.push(`  ${term.padEnd(optionTermLength + 2)} ${description}`);
           }
         }
+
+        result.push("");
+        result.push(chalk.bold("Quick start:"));
+        for (const [step, command, what] of quickStartSteps(name)) {
+          result.push(`  ${chalk.gray(step)} ${chalk.green(command.padEnd(56))} ${what}`);
+        }
+        result.push("");
+        result.push(chalk.gray(`Run \`${name} <command> --help\` for a command's options.`));
 
         return result.join("\n");
       },
@@ -132,4 +143,18 @@ export function createProgram(): Command {
   registerVersionCommand(program);
 
   return program;
+}
+
+/** The first commands a new user runs, in order, shown at the end of the top-level help. */
+function quickStartSteps(name: string): Array<[string, string, string]> {
+  return [
+    ["1.", `${name} init my-dapp`, "create a project from a template"],
+    ["2.", `${name} doctor`, "check Rust, Stellar CLI and your config"],
+    ["3.", `${name} build`, "compile your contracts to WASM"],
+    [
+      "4.",
+      `${name} deploy --network testnet --source <identity>`,
+      "deploy and record contract IDs",
+    ],
+  ];
 }
