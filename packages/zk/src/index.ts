@@ -26,12 +26,6 @@ export {
   CIRCUIT_INPUT_FILE,
   type ZkArtifactPaths,
 } from "./artifacts/zk-paths.js";
-export {
-  assertInvokeInputs,
-  assertProveInputs,
-  type InvokeInputsOptions,
-  type ProveInputsOptions,
-} from "./artifacts/step-artifacts.js";
 export { isPlaceholderEmbeddedVk } from "./build/embedded-vk.js";
 export { hashCircuitSources } from "./build/circuit-sources.js";
 export {

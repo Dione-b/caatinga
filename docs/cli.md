@@ -379,7 +379,7 @@ Shared ZK flags:
 
 When verification returns `false`, the CLI exits with `CAATINGA_ZK_VERIFICATION_FAILED`.
 
-`ctg zk prove` and `ctg zk invoke` check their inputs before they start: `prove` needs `input.json` and the build outputs (`main.wasm`, `circuit_final.zkey`, `verification_key.json`), and `invoke` needs `proof.json` and `public.json` (and `verification_key.json` unless `--embed-vk`). A missing file is reported with the command that creates it, for example `Hint: Run \`ctg zk build main\`, then \`ctg zk prove main\` first.`, before snarkjs or any network call runs.
+`ctg zk prove` and `ctg zk invoke` check their inputs before they start: `prove` needs `input.json` and the build outputs (`main.wasm`, `circuit_final.zkey`, `verification_key.json`), and `invoke` needs `proof.json` and `public.json` (and `verification_key.json` unless `--embed-vk`). A missing file is reported with the command that creates it, for example `Hint: Run \`ctg zk build main\`, then \`ctg zk prove main\` first.`, before snarkjs runs or the verifier is called.
 
 Error codes the ZK commands surface:
 

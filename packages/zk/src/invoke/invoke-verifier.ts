@@ -14,8 +14,6 @@ import { buildStellarVerifyProofArgs } from "./verify-proof-args.js";
 
 export type InvokeVerifierOptions = {
   verifierContract: string;
-  /** Circuit name used in the "run this step first" hint; defaults to `<circuit>`. */
-  circuitName?: string;
   network: string;
   sourceAccount: string;
   proofPath: string;
@@ -38,9 +36,11 @@ export async function invokeVerifier(
   options: InvokeVerifierOptions
 ): Promise<InvokeVerifierResult> {
   const cwd = options.cwd ?? process.cwd();
+  const proofPath = path.resolve(cwd, options.proofPath);
   await assertInvokeInputs({
-    circuitName: options.circuitName ?? "<circuit>",
-    proofPath: path.resolve(cwd, options.proofPath),
+    // ZK artifacts live in `.artifacts/zk/<circuit>/`, so the proof's directory names the circuit.
+    circuitName: path.basename(path.dirname(proofPath)),
+    proofPath,
     publicSignalsPath: path.resolve(cwd, options.publicSignalsPath),
     verificationKeyPath: path.resolve(cwd, options.vkPath),
     embedVk: options.embedVk,

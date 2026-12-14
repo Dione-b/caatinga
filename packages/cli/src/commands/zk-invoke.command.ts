@@ -7,7 +7,7 @@ import {
   loadConfig,
   resolveNetwork,
 } from "@caatinga/core";
-import { assertDevCeremonyAllowed, assertInvokeInputs, invokeVerifier } from "@caatinga/zk";
+import { assertDevCeremonyAllowed, invokeVerifier } from "@caatinga/zk";
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
@@ -57,15 +57,6 @@ export function registerZkInvokeCommand(program: Command): void {
             );
           }
 
-          // Before any network call: invoking ahead of `ctg zk prove` names the missing step.
-          await assertInvokeInputs({
-            circuitName: name,
-            proofPath: artifacts.proof,
-            publicSignalsPath: artifacts.publicSignals,
-            verificationKeyPath: artifacts.verificationKey,
-            embedVk: Boolean(options.embedVk),
-          });
-
           const network = resolveNetwork(config, options.network);
           const { name: networkName, config: networkConfig } = network;
 
@@ -102,7 +93,6 @@ export function registerZkInvokeCommand(program: Command): void {
 
           const result = await invokeVerifier({
             verifierContract: circuit.verifierContract,
-            circuitName: name,
             network: networkName,
             sourceAccount: options.source,
             proofPath: artifacts.proof,

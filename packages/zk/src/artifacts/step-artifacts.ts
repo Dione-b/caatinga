@@ -3,7 +3,7 @@ import path from "node:path";
 import { CaatingaError, CaatingaErrorCode } from "@caatinga/core";
 
 /** A file one ZK step needs, and the command that produces it. */
-export type StepInput = {
+type StepInput = {
   path: string;
   producedBy: string;
 };
@@ -13,7 +13,7 @@ export type StepInput = {
  * the steps out of order (`prove` before `build`, `invoke` before `prove`) reports
  * which command to run instead of an `ENOENT` or a snarkjs stack trace.
  */
-export async function assertStepInputs(
+async function assertStepInputs(
   inputs: readonly StepInput[],
   cwd: string = process.cwd()
 ): Promise<void> {
@@ -39,7 +39,7 @@ export async function assertStepInputs(
   );
 }
 
-export type ProveInputsOptions = {
+type ProveInputsOptions = {
   circuitName: string;
   wasmPath: string;
   zkeyPath: string;
@@ -76,7 +76,7 @@ export async function assertProveInputs(options: ProveInputsOptions): Promise<vo
   );
 }
 
-export type InvokeInputsOptions = {
+type InvokeInputsOptions = {
   circuitName: string;
   proofPath: string;
   publicSignalsPath: string;

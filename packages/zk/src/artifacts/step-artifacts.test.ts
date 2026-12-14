@@ -3,8 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CaatingaError, CaatingaErrorCode } from "@caatinga/core";
-import { assertInvokeInputs, assertProveInputs, assertStepInputs } from "./step-artifacts.js";
+import { assertInvokeInputs, assertProveInputs } from "./step-artifacts.js";
 import { zkArtifactPaths, zkArtifactsDir } from "./zk-paths.js";
+import { invokeVerifier } from "../invoke/invoke-verifier.js";
 
 let cwd: string;
 
@@ -33,30 +34,25 @@ async function captureError(run: () => Promise<void>): Promise<CaatingaError> {
   throw new Error("expected the check to throw");
 }
 
-describe("assertStepInputs", () => {
-  it("passes when every file exists", async () => {
-    const file = path.join(cwd, "a.json");
-    await touch(file);
+describe("assertInvokeInputs with everything in place", () => {
+  it("passes when the proof, public signals and key exist", async () => {
+    const paths = artifacts();
+    await Promise.all([
+      touch(paths.proof),
+      touch(paths.publicSignals),
+      touch(paths.verificationKey),
+    ]);
 
     await expect(
-      assertStepInputs([{ path: file, producedBy: "ctg zk build main" }], cwd)
+      assertInvokeInputs({
+        circuitName: "main",
+        proofPath: paths.proof,
+        publicSignalsPath: paths.publicSignals,
+        verificationKeyPath: paths.verificationKey,
+        embedVk: false,
+        cwd,
+      })
     ).resolves.toBeUndefined();
-  });
-
-  it("names every missing file relative to the project and each command once", async () => {
-    const error = await captureError(() =>
-      assertStepInputs(
-        [
-          { path: path.join(cwd, "x/one.json"), producedBy: "ctg zk build main" },
-          { path: path.join(cwd, "x/two.json"), producedBy: "ctg zk build main" },
-        ],
-        cwd
-      )
-    );
-
-    expect(error.code).toBe(CaatingaErrorCode.ARTIFACT_NOT_FOUND);
-    expect(error.message).toBe("Missing ZK artifacts: x/one.json, x/two.json");
-    expect(error.hint).toBe("Run `ctg zk build main` first.");
   });
 });
 
@@ -161,5 +157,30 @@ describe("assertInvokeInputs", () => {
     const embedded = await captureError(() => assertInvokeInputs({ ...options, embedVk: true }));
     expect(embedded.message).not.toContain("verification_key.json");
     expect(embedded.hint).toBe("Run `ctg zk prove main` first.");
+  });
+});
+
+describe("invokeVerifier", () => {
+  it("names the missing step for the circuit whose artifacts directory it reads, before loading config", async () => {
+    const paths = zkArtifactPaths(zkArtifactsDir("main"));
+
+    const error = await captureError(async () => {
+      await invokeVerifier({
+        verifierContract: "verifier",
+        network: "testnet",
+        sourceAccount: "alice",
+        proofPath: paths.proof,
+        vkPath: paths.verificationKey,
+        publicSignalsPath: paths.publicSignals,
+        embedVk: true,
+        cwd,
+      });
+    });
+
+    expect(error.code).toBe(CaatingaErrorCode.ARTIFACT_NOT_FOUND);
+    expect(error.message).toBe(
+      "Missing ZK artifacts: .artifacts/zk/main/proof.json, .artifacts/zk/main/public.json"
+    );
+    expect(error.hint).toBe("Run `ctg zk prove main` first.");
   });
 });
