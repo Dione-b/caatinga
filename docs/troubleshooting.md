@@ -113,6 +113,17 @@ curl -s -o /dev/null -w "%{http_code}" https://soroban-testnet.stellar.org
 
 **Symptom:** Deploy exits non-zero after Stellar CLI runs.
 
+**Read the `Cause:` line first.** When a Stellar CLI (or cargo) call fails, the error block shows the failed command and, on the next line, the line of its output that explains the failure. The full output stays in the hint.
+
+```text
+  Command failed: stellar contract deploy --wasm ... --network testnet
+  Cause: error: client error (Connect)
+
+  Code: CAATINGA_DEPLOY_FAILED
+```
+
+`client error (Connect)` or `Request rejected 503` means the RPC is unreachable or overloaded: rerun the same `ctg deploy` (contracts already recorded are skipped). Errors about the account or balance point to the identity below.
+
 **Fix:** Re-run the printed `stellar contract deploy` command for full output. Check funded identity:
 
 ```bash

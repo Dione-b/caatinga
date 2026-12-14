@@ -5,6 +5,7 @@ import {
   checkStellarCliVersion,
   emitStellarCliWarningToStderr,
 } from "../stellar-cli/check-stellar-cli-version.js";
+import { extractFailureCause } from "./extract-failure-cause.js";
 import { resolveSubprocessEnv } from "./resolve-subprocess-env.js";
 
 export type RunCommandResult = {
@@ -87,8 +88,12 @@ export async function runCommand(
 
     const output =
       typeof error === "object" && error && "all" in error ? String(error.all) : undefined;
+    // Keep the first line stable (`Command failed: ...`) and put the real cause
+    // on its own line, so it survives callers that replace the hint (#407).
+    // The hint keeps the full output: retry and recovery checks match on it.
+    const cause = extractFailureCause(output);
     throw new CaatingaError(
-      `Command failed: ${command} ${args.join(" ")}`,
+      `Command failed: ${command} ${args.join(" ")}${cause ? `\nCause: ${cause}` : ""}`,
       options.failureCode ?? CaatingaErrorCode.COMMAND_FAILED,
       output || "Re-run the command with the underlying tool directly for full diagnostics.",
       error
