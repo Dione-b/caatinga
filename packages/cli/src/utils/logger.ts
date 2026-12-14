@@ -24,4 +24,20 @@ export const logger = {
   muted(message: string) {
     console.log(`${chalk.gray("›")} ${chalk.gray(message)}`);
   },
+  /**
+   * One row of a checklist such as `ctg doctor`: a colored ✓ / ! / ✗ marker and
+   * no `ℹ` prefix, so a failing or warning row stands out from passing ones.
+   */
+  check(status: CheckStatus, message: string) {
+    const marker = CHECK_MARKERS[status];
+    console.log(`${marker} ${status === "fail" ? chalk.red(message) : message}`);
+  },
+};
+
+export type CheckStatus = "pass" | "warn" | "fail";
+
+const CHECK_MARKERS: Record<CheckStatus, string> = {
+  pass: chalk.green("✓"),
+  warn: chalk.yellow("!"),
+  fail: chalk.red("✗"),
 };

@@ -57,6 +57,8 @@ Checks local setup before build, deploy, generate, or invoke:
 - `caatinga.config.ts` and `caatinga.artifacts.json`
 - Optional configured network and local Stellar CLI identity
 
+Each check is one row with a colored marker: green `✓` passed, yellow `!` passed with advisory warnings (listed under it), red `✗` failed. Failed rows are repeated under `Fix:` with what to do. The last line is `✓ Status: ready` or `✗ Status: blocked`, on stdout, and the exit code is non-zero when blocked.
+
 With `--network`:
 
 - Compares every contract in config against artifacts (`✓` deployed / `✗` missing with suggested deploy)
