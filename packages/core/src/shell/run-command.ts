@@ -5,6 +5,7 @@ import {
   checkStellarCliVersion,
   emitStellarCliWarningToStderr,
 } from "../stellar-cli/check-stellar-cli-version.js";
+import { formatCommandForDisplay } from "./format-command.js";
 import { resolveSubprocessEnv } from "./resolve-subprocess-env.js";
 
 export type RunCommandResult = {
@@ -76,7 +77,7 @@ export async function runCommand(
     if (typeof error === "object" && error && "timedOut" in error && error.timedOut === true) {
       const seconds = options.timeout ? Math.round(options.timeout / 1000) : undefined;
       throw new CaatingaError(
-        `Command timed out: ${command} ${args.join(" ")}`,
+        `Command timed out: ${formatCommandForDisplay(command, args)}`,
         CaatingaErrorCode.COMMAND_TIMEOUT,
         seconds
           ? `The command exceeded ${seconds}s and was killed. Check network and registry availability, then retry.`
@@ -88,7 +89,7 @@ export async function runCommand(
     const output =
       typeof error === "object" && error && "all" in error ? String(error.all) : undefined;
     throw new CaatingaError(
-      `Command failed: ${command} ${args.join(" ")}`,
+      `Command failed: ${formatCommandForDisplay(command, args)}`,
       options.failureCode ?? CaatingaErrorCode.COMMAND_FAILED,
       output || "Re-run the command with the underlying tool directly for full diagnostics.",
       error
