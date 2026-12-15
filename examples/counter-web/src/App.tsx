@@ -2,6 +2,7 @@ import { useState } from "react";
 import { WalletProvider, useWallet } from "@caatinga/client/react";
 import { caatinga } from "./caatinga.js";
 import { stellarWalletAdapter } from "./wallet.js";
+import { XlmBalance } from "./XlmBalance.js";
 import "./styles.css";
 
 type Status = {
@@ -106,7 +107,14 @@ function AppBody() {
 
       <section className="state">
         <p>Loading: {busy ? "yes" : "no"}</p>
-        <p>Public key: {publicKey ?? "not connected"}</p>
+        <div className="wallet-details">
+          <p className="wallet-address">Public key: {publicKey ?? "not connected"}</p>
+          {publicKey ? (
+            <p>
+              Testnet balance: <XlmBalance key={publicKey} publicKey={publicKey} />
+            </p>
+          ) : null}
+        </div>
         <p>Transaction: {status.transactionHash ?? "none"}</p>
         <p>Value: {status.value ?? "unknown"}</p>
         {errorMessage ? <pre>{errorMessage}</pre> : null}

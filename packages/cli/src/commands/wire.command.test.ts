@@ -5,6 +5,7 @@ import { registerWireCommand } from "./wire.command.js";
 const runPostDeployHooksMock = vi.hoisted(() => vi.fn());
 const loadConfigMock = vi.hoisted(() => vi.fn());
 const getFailedPostDeployHookMock = vi.hoisted(() => vi.fn());
+const confirmMainnetOperationMock = vi.hoisted(() => vi.fn());
 
 vi.mock("@caatinga/core", async () => {
   const actual = await vi.importActual<typeof import("@caatinga/core")>("@caatinga/core");
@@ -15,6 +16,10 @@ vi.mock("@caatinga/core", async () => {
     getFailedPostDeployHook: getFailedPostDeployHookMock,
   };
 });
+
+vi.mock("../utils/mainnet-guardrails.js", () => ({
+  confirmMainnetOperation: confirmMainnetOperationMock,
+}));
 
 const baseConfig = {
   project: "stellar-album",
@@ -33,6 +38,8 @@ describe("wire command", () => {
     runPostDeployHooksMock.mockReset();
     loadConfigMock.mockReset();
     getFailedPostDeployHookMock.mockReset();
+    confirmMainnetOperationMock.mockReset();
+    confirmMainnetOperationMock.mockResolvedValue(undefined);
   });
 
   it("runs_when_only_postDeployRead_hooks_are_configured", async () => {
@@ -94,6 +101,43 @@ describe("wire command", () => {
         .map((call) => String(call[0]))
         .join("\n");
       expect(output).toContain('--from "1" does not match any post-deploy hook');
+    } finally {
+      process.exitCode = undefined;
+      logSpy.mockRestore();
+      errorSpy.mockRestore();
+    }
+  });
+
+  it("rejects_an_unknown_from_before_the_mainnet_confirmation", async () => {
+    loadConfigMock.mockResolvedValue({
+      ...baseConfig,
+      postDeploy: [{ contract: "coin", method: "initialize", args: {}, kind: "invoke" }],
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    process.exitCode = undefined;
+
+    try {
+      const program = new Command();
+      registerWireCommand(program);
+
+      await program.parseAsync([
+        "node",
+        "caatinga",
+        "wire",
+        "--source",
+        "deployer",
+        "--from",
+        "coin.typo",
+      ]);
+
+      expect(process.exitCode).toBe(1);
+      expect(confirmMainnetOperationMock).not.toHaveBeenCalled();
+      expect(runPostDeployHooksMock).not.toHaveBeenCalled();
+      const output = [...logSpy.mock.calls, ...errorSpy.mock.calls]
+        .map((call) => String(call[0]))
+        .join("\n");
+      expect(output).toContain('--from "coin.typo" does not match any post-deploy hook');
     } finally {
       process.exitCode = undefined;
       logSpy.mockRestore();
@@ -247,6 +291,8 @@ describe("wire command", () => {
         if (invokeCompleted) {
           expect(warnOutput).toContain("Check the on-chain state");
           expect(logOutput).not.toContain("--from 2");
+          expect(logOutput).not.toContain("--from 3");
+          expect(logOutput).toContain("It was the last hook");
         } else {
           expect(logOutput).toContain("wire --network testnet --source deployer --from 2");
         }

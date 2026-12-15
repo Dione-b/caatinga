@@ -23,15 +23,17 @@ const EXPLORER_URL_REGEX = /^[ \t]*(?:🔗[ \t]+)?(https?:\/\/\S+\/tx\/([0-9a-f]
  * value, which can itself be a 64-hex `BytesN<32>`.
  */
 export function parseSubmittedTransaction(stderr: string): SubmittedTransaction | undefined {
-  const hash = [...stderr.matchAll(TX_HASH_REGEX)].at(-1)?.[1]?.toLowerCase();
+  const explorerMatches = [...stderr.matchAll(EXPLORER_URL_REGEX)];
+  // The explorer link carries the hash too: fall back to it if the signing line changes wording.
+  const hash = (
+    [...stderr.matchAll(TX_HASH_REGEX)].at(-1)?.[1] ?? explorerMatches.at(-1)?.[2]
+  )?.toLowerCase();
 
   if (!hash) {
     return undefined;
   }
 
-  const explorerUrl = [...stderr.matchAll(EXPLORER_URL_REGEX)].find(
-    (match) => match[2]?.toLowerCase() === hash
-  )?.[1];
+  const explorerUrl = explorerMatches.find((match) => match[2]?.toLowerCase() === hash)?.[1];
 
   return explorerUrl ? { hash, explorerUrl } : { hash };
 }

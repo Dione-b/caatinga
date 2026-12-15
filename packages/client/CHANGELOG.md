@@ -1,5 +1,13 @@
 ## Breaking changes policy
 
+## 3.16.0
+
+### Patch Changes
+
+- Updated dependencies [75a5731]
+- Updated dependencies [f0627f6]
+  - @caatinga/core@3.16.0
+
 ## 3.15.0
 
 ### Patch Changes

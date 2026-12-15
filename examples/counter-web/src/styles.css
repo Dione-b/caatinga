@@ -99,6 +99,20 @@ button:disabled {
   padding: 1.25rem;
 }
 
+.wallet-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+}
+
+.wallet-details p {
+  margin: 0;
+}
+
+.wallet-address {
+  overflow-wrap: anywhere;
+}
+
 .state pre {
   background: rgba(255, 255, 255, 0.08);
   border-radius: 18px;

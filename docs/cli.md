@@ -201,13 +201,27 @@ To resume, pass the first hook you want to run to `--from`. Use either `contract
 (first match) or a 1-based position. Positions count all hooks, including reads, with
 `postDeploy` first and `postDeployRead` second. For example,
 `ctg wire --network testnet --source deployer --from 2` skips the first hook and runs the
-second and all remaining hooks. An unknown selector fails with `CAATINGA_WIRE_FROM_NOT_FOUND`.
+second and all remaining hooks. An unknown selector fails with `CAATINGA_WIRE_FROM_NOT_FOUND`
+before any mainnet confirmation prompt. The error lists the valid hooks and their positions
+when hooks are configured.
 
-If an invoke succeeds and its `expect` check then fails, verify the on-chain state. If the
-intended write was applied and more hooks remain, resume at the next position.
+When the failed hook can be retried, `ctg wire` and `ctg deploy` print a recovery command
+with its position.
+
+If an invoke succeeds and its `expect` check fails, verify the on-chain state and investigate
+why the check failed. Resume only after confirming that the intended write was applied and the
+state is suitable for the remaining hooks. The CLI prints the command for the next hook, or
+reports that the failed hook was the last one. In that case, verify the final state before
+treating wiring as complete.
+
+If an invoke fails after Stellar CLI signs its transaction (for example, a timeout after
+submission), the CLI prints its hash when available. Look up the transaction before rerunning
+the hook, since its write may already be on-chain.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
-exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.
+exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`. A failure after
+Stellar CLI signed the transaction is not retried, except `TxBadSeq`, which the network rejects
+before applying anything.
 
 ## `ctg sync-env [--network testnet]`
 
