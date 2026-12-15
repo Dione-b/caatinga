@@ -189,6 +189,22 @@ Both entrypoints live in the verifier scaffold, so enabling one does not remove 
 | `verify_proof`          | `vk`, `proof`, `pub_signals` | dynamic VK                           |
 | `verify_proof_embedded` | `proof`, `pub_signals`       | `ctg zk invoke <circuit> --embed-vk` |
 
+Both entrypoints in the updated scaffold reject public signals outside the BLS12-381 scalar
+field with `NonCanonicalSignal` (code 2). The contract interface still accepts `vec<u256>` and
+`ctg zk invoke` continues to use the canonical values snarkjs writes to `public.json`.
+
+### Updating an existing verifier
+
+Apply the full verifier patch to `contracts/verifier/src/lib.rs`. Both entrypoints and the
+shared `verify_with_vk` helper must accept raw `Vec<U256>` signals. Include the field order
+and `NonCanonicalSignal` error variant, check every signal against the field order, and
+convert to `Fr` only after the check. The SDK already reduces values received as `Fr`, so the
+range check needs the original `U256` values.
+
+Keep the generated `vk.rs` if the verifier uses an embedded key. Rebuild the verifier, then
+upgrade it in place with the admin identity or follow the redeploy instructions below for
+verifiers without an upgrade entrypoint.
+
 ### Embedded VK (`--embed-vk`)
 
 `ctg zk build --embed-vk` writes `contracts/verifier/src/vk.rs` with real BLS12-381

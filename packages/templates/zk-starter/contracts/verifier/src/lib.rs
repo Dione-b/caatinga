@@ -4,8 +4,15 @@ use soroban_sdk::{
     crypto::bls12_381::{
         Bls12381Fr as Fr, Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine,
     },
-    vec, Address, BytesN, Env, Vec,
+    vec, Address, Bytes, BytesN, Env, Vec, U256,
 };
+
+/// BLS12-381 scalar field order `r`, big-endian.
+/// r = 0x73eda753299d7d483339d80809a1d80553bda402fffe5bfeffffffff00000001
+const FR_MODULUS_BE: [u8; 32] = [
+    0x73, 0xed, 0xa7, 0x53, 0x29, 0x9d, 0x7d, 0x48, 0x33, 0x39, 0xd8, 0x08, 0x09, 0xa1, 0xd8, 0x05,
+    0x53, 0xbd, 0xa4, 0x02, 0xff, 0xfe, 0x5b, 0xfe, 0xff, 0xff, 0xff, 0xff, 0x00, 0x00, 0x00, 0x01,
+];
 
 #[contracterror]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
@@ -13,6 +20,9 @@ use soroban_sdk::{
 pub enum Groth16Error {
     MalformedVerifyingKey = 0,
     AdminNotSet = 1,
+    /// A public signal is `>= r`, so it is not the canonical encoding of a
+    /// field element.
+    NonCanonicalSignal = 2,
 }
 
 #[derive(Clone)]
@@ -71,7 +81,7 @@ impl Groth16Verifier {
         env: Env,
         vk: VerificationKey,
         proof: Proof,
-        pub_signals: Vec<Fr>,
+        pub_signals: Vec<U256>,
     ) -> Result<bool, Groth16Error> {
         Self::verify_with_vk(env, vk, proof, pub_signals)
     }
@@ -85,7 +95,7 @@ impl Groth16Verifier {
     pub fn verify_proof_embedded(
         env: Env,
         proof: Proof,
-        pub_signals: Vec<Fr>,
+        pub_signals: Vec<U256>,
     ) -> Result<bool, Groth16Error> {
         let (alpha, beta, gamma, delta, ic) = vk::embedded_vk(&env);
         let vk = VerificationKey {
@@ -98,11 +108,15 @@ impl Groth16Verifier {
         Self::verify_with_vk(env, vk, proof, pub_signals)
     }
 
+    /// Public signals arrive as raw `U256` values (the same `u256` the contract
+    /// spec exposes for `Fr`) so they can be range-checked before use. Taking
+    /// `Fr` directly would reduce them modulo `r` during deserialization, and a
+    /// proof for `x` would also verify for `x + r`.
     fn verify_with_vk(
         env: Env,
         vk: VerificationKey,
         proof: Proof,
-        pub_signals: Vec<Fr>,
+        pub_signals: Vec<U256>,
     ) -> Result<bool, Groth16Error> {
         let bls = env.crypto().bls12_381();
 
@@ -110,9 +124,14 @@ impl Groth16Verifier {
             return Err(Groth16Error::MalformedVerifyingKey);
         }
 
+        let modulus = U256::from_be_bytes(&env, &Bytes::from_array(&env, &FR_MODULUS_BE));
+        if pub_signals.iter().any(|s| s >= modulus) {
+            return Err(Groth16Error::NonCanonicalSignal);
+        }
+
         let mut vk_x = vk.ic.get(0).unwrap();
         for (s, v) in pub_signals.iter().zip(vk.ic.iter().skip(1)) {
-            let prod = bls.g1_mul(&v, &s);
+            let prod = bls.g1_mul(&v, &Fr::from_u256(s));
             vk_x = bls.g1_add(&vk_x, &prod);
         }
 
