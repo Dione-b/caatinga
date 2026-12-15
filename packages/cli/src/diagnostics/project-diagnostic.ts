@@ -1,7 +1,7 @@
-import { access } from "node:fs/promises";
 import {
   CaatingaError,
   CaatingaErrorCode,
+  createInitialArtifacts,
   loadConfig,
   readArtifacts,
   resolveNetwork,
@@ -54,23 +54,36 @@ export async function configDiagnostic(): Promise<Diagnostic | undefined> {
 
 export async function artifactsDiagnostic(): Promise<Diagnostic> {
   try {
-    await access("caatinga.artifacts.json");
     await readArtifacts();
     return { ok: true, label: "caatinga.artifacts.json found" };
-  } catch {
-    let fix = `Run ${npxCli("init")}, or restore a valid caatinga.artifacts.json file.`;
-    try {
-      const config = await loadConfig();
-      fix = `Create caatinga.artifacts.json with { "project": ${JSON.stringify(config.project)}, "version": 2, "networks": {} }, then run doctor again.`;
-    } catch {
-      // Keep the scaffolding hint when this is not an existing/configured app.
+  } catch (error) {
+    if (!(error instanceof CaatingaError) || error.code !== CaatingaErrorCode.ARTIFACT_NOT_FOUND) {
+      return {
+        ok: false,
+        label: "caatinga.artifacts.json could not be read",
+        fix:
+          (error instanceof CaatingaError ? error.hint : undefined) ??
+          "Check the file's permissions or restore a valid caatinga.artifacts.json from backup.",
+      };
     }
-    return {
-      ok: false,
-      label: "caatinga.artifacts.json not found or invalid",
-      fix,
-    };
   }
+
+  let fix: string;
+  try {
+    const config = await loadConfig();
+    const initialArtifacts = JSON.stringify(createInitialArtifacts(config.project));
+    fix = `If the project has deployment records, restore caatinga.artifacts.json from backup. If the project has never been deployed, create caatinga.artifacts.json with ${initialArtifacts} in the current project.`;
+  } catch (error) {
+    if (error instanceof CaatingaError && error.code === CaatingaErrorCode.CONFIG_NOT_FOUND) {
+      fix = `For a new project, run ${npxCli("init <project-name>")}. For an existing project, restore caatinga.config.ts and caatinga.artifacts.json.`;
+    } else {
+      fix =
+        (error instanceof CaatingaError ? error.hint : undefined) ??
+        "Fix caatinga.config.ts before creating or restoring the artifacts file.";
+    }
+  }
+
+  return { ok: false, label: "caatinga.artifacts.json not found", fix };
 }
 
 export async function networkDiagnostic(

@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { z } from "zod";
 import { CaatingaError, CaatingaErrorCode } from "../errors/CaatingaError.js";
-import { loadConfig } from "../config/load-config.js";
 import {
   CaatingaArtifactsSchema,
   CURRENT_ARTIFACTS_SCHEMA_VERSION,
@@ -30,17 +29,10 @@ export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifa
     return CaatingaArtifactsSchema.parse(parsedJson);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-      let hint = "Run ctg init, or create the artifacts file before deploying or generating bindings.";
-      try {
-        const config = await loadConfig({ cwd });
-        hint = `Create caatinga.artifacts.json with { "project": ${JSON.stringify(config.project)}, "version": 2, "networks": {} } before deploying or generating bindings.`;
-      } catch {
-        // No usable config means init remains the actionable recovery path.
-      }
       throw new CaatingaError(
         "caatinga.artifacts.json was not found.",
         CaatingaErrorCode.ARTIFACT_NOT_FOUND,
-        hint
+        "Restore caatinga.artifacts.json from backup, or run ctg doctor for instructions to create it in the current project before the first deployment."
       );
     }
 
