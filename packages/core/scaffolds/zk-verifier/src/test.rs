@@ -2,6 +2,7 @@
 extern crate std;
 
 use ark_bls12_381::{Fq, Fq2};
+use ark_ff::{BigInteger, PrimeField};
 use ark_serialize::CanonicalSerialize;
 use core::str::FromStr;
 use soroban_sdk::{
@@ -15,7 +16,6 @@ use soroban_sdk::{
 
 use crate::{
     DataKey, Groth16Error, Groth16Verifier, Groth16VerifierClient, Proof, VerificationKey,
-    FR_MODULUS_BE,
 };
 
 fn g1_from_coords(env: &Env, x: &str, y: &str) -> G1Affine {
@@ -218,7 +218,8 @@ fn test() {
 }
 
 fn fr_modulus(env: &Env) -> U256 {
-    U256::from_be_bytes(env, &Bytes::from_array(env, &FR_MODULUS_BE))
+    let modulus = ark_bls12_381::Fr::MODULUS.to_bytes_be();
+    U256::from_be_bytes(env, &Bytes::from_slice(env, &modulus))
 }
 
 #[test]
