@@ -8,6 +8,37 @@ import {
   type CaatingaArtifacts,
 } from "./artifact.schema.js";
 
+// Select the manifest version before validating its fields so Zod preserves their paths.
+const ReadArtifactsSchema = z.discriminatedUnion("version", CaatingaArtifactsSchema.options);
+
+const IDENTIFIER_RECOVERY_URL =
+  "https://github.com/Dione-b/caatinga/blob/main/docs/recovery-scenarios.md#malformed-contract-identifiers";
+
+function invalidArtifactsHint(error: SyntaxError | z.ZodError): string {
+  const guidance = "Fix the JSON shape before running Caatinga commands.";
+  if (!(error instanceof z.ZodError)) return guidance;
+
+  const fields = new Set<string>();
+  let hasInvalidIdentifier = false;
+  for (const { path: issuePath } of error.issues) {
+    if (issuePath.length === 0) continue;
+    fields.add(z.core.toDotPath(issuePath));
+
+    const field = issuePath.at(-1);
+    const isContractField = issuePath[0] === "networks" && issuePath[2] === "contracts";
+    const isIdentifierPath =
+      issuePath.length === 5 ||
+      (issuePath.length === 7 && issuePath[4] === "history" && typeof issuePath[5] === "number");
+    if (isContractField && isIdentifierPath && (field === "contractId" || field === "wasmHash")) {
+      hasInvalidIdentifier = true;
+    }
+  }
+
+  const detail = fields.size ? ` Invalid fields: ${[...fields].join(", ")}.` : "";
+  const recovery = hasInvalidIdentifier ? ` See ${IDENTIFIER_RECOVERY_URL}` : "";
+  return `${guidance}${detail}${recovery}`;
+}
+
 export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifacts> {
   const artifactsPath = path.resolve(cwd, "caatinga.artifacts.json");
 
@@ -26,7 +57,7 @@ export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifa
       }
     }
 
-    return CaatingaArtifactsSchema.parse(parsedJson);
+    return ReadArtifactsSchema.parse(parsedJson);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === "ENOENT") {
       throw new CaatingaError(
@@ -40,7 +71,7 @@ export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifa
       throw new CaatingaError(
         "caatinga.artifacts.json is invalid.",
         CaatingaErrorCode.ARTIFACT_INVALID,
-        "Fix the JSON shape before running Caatinga commands."
+        invalidArtifactsHint(error)
       );
     }
 

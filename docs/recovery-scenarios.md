@@ -29,6 +29,33 @@ Actionable recovery paths for common failure modes. For the full error reference
 
 **Migration:** `ctg migrate artifacts` upgrades schema v1 → v2 on disk.
 
+### Malformed contract identifiers
+
+An existing manifest can fail when a recorded `contractId` is outside the
+Stellar contract ID format (`C` followed by 55 base32 characters) or a
+`wasmHash` is outside the format of 64 lowercase hexadecimal characters.
+
+1. Back up `caatinga.artifacts.json` and use the field paths in the error to
+   find each affected contract or history entry.
+2. Recover the values from a known-good backup or deployment records for the
+   same network. With an independently verified contract ID, you can also
+   look up the deployed contract and its WASM hash through Stellar CLI or
+   an explorer. Replace only the invalid values. For a history entry, verify
+   against that historical deployment or upgrade and keep the active record intact.
+3. After repairing the manifest, run `ctg inspect <contract> --network <network>`
+   to check reachability. The manifest must pass validation before `ctg inspect`
+   can check the network.
+
+If you cannot recover an active record and intend to replace the contract, keep
+the backup and remove only that contract entry from the working manifest.
+After repairing any other validation errors, build the contract if necessary
+and run `ctg deploy <contract> --network <network> --source <identity>`. This
+creates a new contract ID with fresh state. Review wiring and update consumers that
+still reference the old ID.
+
+`ctg migrate artifacts` upgrades the schema version. It requires a valid
+manifest first.
+
 ---
 
 ## RPC offline

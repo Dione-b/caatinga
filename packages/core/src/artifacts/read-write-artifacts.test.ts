@@ -74,11 +74,114 @@ describe("writeArtifacts and readArtifacts", () => {
     await expect(readFile(marker, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
   });
 
-  it("should_throw_CAATINGA_ARTIFACT_INVALID_when_json_malformed", async () => {
+  it.each(["{", "null"])(
+    "gives general guidance for an invalid JSON document: %s",
+    async (json) => {
+      tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
+      await writeFile(path.join(tmpDir, "caatinga.artifacts.json"), json, "utf8");
+
+      await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+        code: CaatingaErrorCode.ARTIFACT_INVALID,
+        hint: "Fix the JSON shape before running Caatinga commands.",
+      });
+    }
+  );
+
+  it("names the version field when the manifest version is missing", async () => {
     tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
-    await writeFile(path.join(tmpDir, "caatinga.artifacts.json"), "{", "utf8");
+    await writeFile(
+      path.join(tmpDir, "caatinga.artifacts.json"),
+      JSON.stringify({ project: "app", networks: {} }),
+      "utf8"
+    );
+
     await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
       code: CaatingaErrorCode.ARTIFACT_INVALID,
+      hint: "Fix the JSON shape before running Caatinga commands. Invalid fields: version.",
+    });
+  });
+
+  describe("identifier recovery hints", () => {
+    const recoveryUrl =
+      "https://github.com/Dione-b/caatinga/blob/main/docs/recovery-scenarios.md#malformed-contract-identifiers";
+    const contract = {
+      contractId: "C".padEnd(56, "A"),
+      wasmHash: "a".repeat(64),
+      deployedAt: "2026-01-01T00:00:00.000Z",
+      sourcePath: "contracts/vault",
+      wasmPath: "target/vault.wasm",
+    };
+
+    async function writeContractManifest(
+      version: number,
+      contractEntry: Record<string, unknown>,
+      contractName = "vault"
+    ) {
+      tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
+      await writeFile(
+        path.join(tmpDir, "caatinga.artifacts.json"),
+        JSON.stringify({
+          project: "broken-app",
+          version,
+          networks: { testnet: { contracts: { [contractName]: contractEntry } } },
+        }),
+        "utf8"
+      );
+    }
+
+    it.each([
+      { version: 1, contractId: "not-a-contract" },
+      { version: 2, contractId: null },
+      { version: 2, contractId: undefined },
+    ])(
+      "names invalid identifier fields in a v$version manifest ($contractId)",
+      async ({ version, contractId }) => {
+        await writeContractManifest(version, { ...contract, contractId, wasmHash: "not-a-hash" });
+
+        await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+          code: CaatingaErrorCode.ARTIFACT_INVALID,
+          hint:
+            "Fix the JSON shape before running Caatinga commands. " +
+            "Invalid fields: networks.testnet.contracts.vault.contractId, networks.testnet.contracts.vault.wasmHash. " +
+            `See ${recoveryUrl}`,
+        });
+      }
+    );
+
+    it("points to the invalid identifier in a history entry", async () => {
+      await writeContractManifest(
+        2,
+        {
+          ...contract,
+          history: [
+            {
+              contractId: contract.contractId,
+              wasmHash: 123,
+              deployedAt: contract.deployedAt,
+              supersededAt: "2026-01-02T00:00:00.000Z",
+            },
+          ],
+        },
+        "vault.v1"
+      );
+
+      await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+        code: CaatingaErrorCode.ARTIFACT_INVALID,
+        hint:
+          "Fix the JSON shape before running Caatinga commands. " +
+          `Invalid fields: networks.testnet.contracts["vault.v1"].history[0].wasmHash. See ${recoveryUrl}`,
+      });
+    });
+
+    it("omits the identifier runbook for an invalid deploy argument named contractId", async () => {
+      await writeContractManifest(2, { ...contract, resolvedDeployArgs: { contractId: null } });
+
+      await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+        code: CaatingaErrorCode.ARTIFACT_INVALID,
+        hint:
+          "Fix the JSON shape before running Caatinga commands. " +
+          "Invalid fields: networks.testnet.contracts.vault.resolvedDeployArgs.contractId.",
+      });
     });
   });
 
