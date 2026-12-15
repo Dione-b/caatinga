@@ -17,7 +17,10 @@ export function registerZkInvokeCommand(program: Command): void {
   getOrCreateZkCommand(program)
     .command("invoke [circuitName]")
     .description("Serialize the proof and invoke the verifier contract")
-    .option("--embed-vk", "Use the embedded VK path (experimental — not supported end-to-end yet)")
+    .option(
+      "--embed-vk",
+      "Call verify_proof_embedded (needs ctg zk build --embed-vk and the rebuilt verifier on chain)"
+    )
     .option("-n, --network <network>", "Configured network name (defaults to defaultNetwork)")
     .option("-y, --yes", "Automatically confirm mainnet transactions without interactive prompt")
     .option(

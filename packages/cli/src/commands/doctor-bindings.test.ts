@@ -105,6 +105,35 @@ describe("evaluateBindingCoverage", () => {
     expect(fix).toContain(frontendBindingsConfigSnippet());
   });
 
+  it("marks bindings as skipped, not failing, when no frontend is configured", async () => {
+    evaluateBindingsFreshnessMock.mockResolvedValue([
+      {
+        contractName: "counter",
+        status: "unknown",
+        outputDir: "",
+        marker: null,
+        reason: "frontend bindings are not configured",
+        frontendUnconfigured: true,
+      },
+    ]);
+
+    const coverage = await evaluateBindingCoverage({ networkName: "testnet" });
+
+    expect(coverage.lines[0].skipped).toBe(true);
+    expect(coverage.allFresh).toBe(true);
+  });
+
+  it("does not mark configured but missing bindings as skipped", async () => {
+    evaluateBindingsFreshnessMock.mockResolvedValue([
+      { contractName: "counter", status: "missing", outputDir: "/y", marker: null },
+    ]);
+
+    const coverage = await evaluateBindingCoverage({ networkName: "testnet" });
+
+    expect(coverage.lines[0].skipped).toBeUndefined();
+    expect(coverage.allFresh).toBe(false);
+  });
+
   it("returns no lines when nothing is deployed", async () => {
     evaluateBindingsFreshnessMock.mockResolvedValue([]);
 

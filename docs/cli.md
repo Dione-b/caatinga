@@ -61,13 +61,13 @@ With `--network`:
 
 - Compares every contract in config against artifacts (`✓` deployed / `✗` missing with suggested deploy)
 - **Deploy coverage is always advisory** — never blocks exit code, even with `--strict`
-- Prints a `Bindings (<network>)` freshness section (`fresh`, `stale`, `missing`, `unknown`)
+- Prints a `Bindings (<network>)` freshness section (`fresh`, `stale`, `missing`, `unknown`). `frontend` is optional: without it the section is one line, `skipped (no frontend configured)`, with the config snippet that enables bindings, and it never blocks
 
 Strict flags:
 
 - `--strict` enables both `--strict-env` and `--strict-bindings`
 - `--strict-env` fails when `frontend.envFile` drifts from artifacts (fix with `ctg sync-env`)
-- `--strict-bindings` fails when bindings are not `fresh`
+- `--strict-bindings` fails when bindings are not `fresh`; a project without `frontend` has no bindings to check, so it passes
 - WASM drift and postDeploy alias advisories are **always advisory**
 
 Release channel:
@@ -181,9 +181,9 @@ for confirmation unless `-y` is passed.
 Upgrades `caatinga.artifacts.json` to the current schema version in place (no-op when it is
 already current). See [Artifacts versioning](./artifacts-versioning.md).
 
-## `ctg wire [--network testnet] --source <identity> [-y]`
+## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position>] [-y]`
 
-Runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
+By default, runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
 calls a deployed contract method with resolved placeholders (`${contracts.*.contractId}`,
 `${source.address}`). Hooks with `kind: "read"` (or entries in `postDeployRead`) simulate without
 signing; default `kind: "invoke"` submits a signed transaction.
@@ -194,8 +194,34 @@ see [Expect DSL](#expect-dsl)). Mismatch fails with `CAATINGA_POST_DEPLOY_VERIFY
 Use after a full deploy when wiring was skipped with `--no-wire`, or to re-apply authority edges
 on testnet after a partial failure.
 
+A later failure leaves earlier confirmed writes on-chain. Restarting from the first hook can
+repeat a write or fail on a one-time call such as `initialize`.
+
+To resume, pass the first hook you want to run to `--from`. Use either `contract.method`
+(first match) or a 1-based position. Positions count all hooks, including reads, with
+`postDeploy` first and `postDeployRead` second. For example,
+`ctg wire --network testnet --source deployer --from 2` skips the first hook and runs the
+second and all remaining hooks. An unknown selector fails with `CAATINGA_WIRE_FROM_NOT_FOUND`
+before any mainnet confirmation prompt. The error lists the valid hooks and their positions
+when hooks are configured.
+
+When the failed hook can be retried, `ctg wire` and `ctg deploy` print a recovery command
+with its position.
+
+If an invoke succeeds and its `expect` check fails, verify the on-chain state and investigate
+why the check failed. Resume only after confirming that the intended write was applied and the
+state is suitable for the remaining hooks. The CLI prints the command for the next hook, or
+reports that the failed hook was the last one. In that case, verify the final state before
+treating wiring as complete.
+
+If an invoke fails after Stellar CLI signs its transaction (for example, a timeout after
+submission), the CLI prints its hash when available. Look up the transaction before rerunning
+the hook, since its write may already be on-chain.
+
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
-exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`.
+exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`. A failure after
+Stellar CLI signed the transaction is not retried, except `TxBadSeq`, which the network rejects
+before applying anything.
 
 ## `ctg sync-env [--network testnet]`
 
@@ -233,6 +259,8 @@ For every deployed contract whose bindings are not fresh, status prints the exac
 on stdout for scripts and CI.
 
 `--strict` exits with code `1` when any **deployed** contract has bindings other than `fresh`.
+Without a `frontend` config the BINDINGS column reads `skipped`, status prints one
+`Bindings skipped (no frontend configured).` line with the config snippet, and `--strict` does not fail.
 Canonical CI check after `ctg deploy --no-generate`: run `ctg status --strict` and expect failure until `ctg generate` runs.
 
 ## `ctg smoke [--network testnet] [--source alice]`
@@ -278,6 +306,11 @@ Extra args are forwarded to the Stellar implicit contract CLI. CLI identity alia
 (for example `--owner alice`) are resolved to `G...` addresses before invoke (see `ctg read` below
 for escaping plain strings). On mainnet, invoke asks for confirmation unless `-y` is passed.
 
+When Stellar CLI signs and submits a transaction, the output includes its hash
+(`Transaction: <hash>`) and, if Stellar CLI printed one, the explorer link (`Explorer: <url>`).
+`invokeContract()` returns the same as `transaction: { hash, explorerUrl? }`; it is absent when
+the call was only simulated.
+
 If Stellar CLI reports that the target is a read-only method, Caatinga suggests `ctg read` (or `client.read()` / `client.simulate()` in browser code) instead of `force: true`.
 
 ## `ctg read <contract.method> [--network testnet] [--source alice] [--expect <dsl>] [--quiet] [--summary] [--no-resolve-aliases] [args...]`
@@ -289,6 +322,11 @@ Use `read` for getters and pure queries. Use `invoke` for increments, transfers,
 Named args in `read` and `invoke` resolve CLI identity aliases (≥3 characters, for example
 `--owner alice`) to `G...` addresses before calling Stellar CLI. Prefer `${source.address}` in
 config hooks over raw aliases. Unresolved aliases fail with `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`.
+
+Contract IDs (`C...`), muxed account addresses (`M...`), integer strings such as `123` or
+`-500`, and exactly 64 hexadecimal characters pass through literally. If a method argument
+such as `--owner 123` used to refer to an identity, use its public `G...` address or an
+alias such as `owner123`. The same rule applies to method arguments in hooks and smoke reads.
 
 When an argument is a plain `String` (not an `Address`) — usernames, symbols, codes — escape the
 heuristic instead of working around it:

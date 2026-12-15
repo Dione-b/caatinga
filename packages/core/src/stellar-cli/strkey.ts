@@ -22,6 +22,9 @@ export const STRKEY_BODY = "[A-Z2-7]{55}";
 /** Anchored contract strkey (`C` prefix), e.g. `caatinga.artifacts.json` contractId. */
 export const CONTRACT_ID_REGEX = new RegExp(`^C${STRKEY_BODY}$`);
 
+/** Muxed account strkey (`M` prefix): 55 base32 chars of key plus 13 more for the 64-bit id. */
+export const MUXED_ADDRESS_REGEX = new RegExp(`^M${STRKEY_BODY}[A-Z2-7]{13}$`);
+
 /** Anchored account (source) strkey (`G` prefix), e.g. a deploy source address. */
 export const STELLAR_ADDRESS_REGEX = new RegExp(`^G${STRKEY_BODY}$`);
 

@@ -1,5 +1,56 @@
 ## Breaking changes policy
 
+## 3.16.0
+
+### Minor Changes
+
+- 75a5731: `ctg wire --from` now rejects a value that matches no hook before the mainnet confirmation prompt, instead of asking you to confirm and then failing. Core exports `assertPostDeployFrom(config, from)` for the same early check. When an invoke succeeds and its verification fails, `ctg wire` and `ctg deploy` print the full resume command for the next hook, and no longer suggest a `--from` past the last hook.
+
+### Patch Changes
+
+- f0627f6: Post-deploy hooks no longer retry an invoke automatically once Stellar CLI has signed its transaction (for example a timeout after submission), since it may already be applied; `TxBadSeq` rejections are still retried. `getFailedPostDeployHook()` reports the signed hash as `unconfirmedTransactionHash` and follows `cause` links through wrapping errors, and `ctg wire` / `ctg deploy` tell you to check that transaction before running the hook again. The transaction hash reader falls back to the explorer link when the signing line is missing, so `ctg invoke` keeps printing the hash if Stellar CLI rewords that line.
+- Updated dependencies [75a5731]
+- Updated dependencies [f0627f6]
+  - @caatinga/core@3.16.0
+  - @caatinga/zk@3.16.0
+
+## 3.15.0
+
+### Minor Changes
+
+- 64a34be: `ctg wire --from <contract.method|position>` resumes post-deploy wiring at a given hook instead of starting again from the first one. A later failure leaves earlier confirmed writes on-chain. Restarting from the first hook can repeat a write or fail on a one-time call such as `initialize`. Read hooks only simulate. Recovery commands use the hook position. If an invoke succeeds and its verification fails, the CLI asks the operator to check the on-chain state before continuing. Core exports `getFailedPostDeployHook(error)` and `runPostDeployHooks` accepts `from`; a value that matches no hook fails with the new code `CAATINGA_WIRE_FROM_NOT_FOUND`.
+
+### Patch Changes
+
+- 98bf498: `ctg invoke` now prints the transaction hash (`Transaction: <hash>`) and the explorer link Stellar CLI reports (`Explorer: <url>`) after a submitted call, instead of dropping Stellar CLI's stderr. `invokeContract()` returns them as an optional `transaction: { hash, explorerUrl? }`; simulated calls return no `transaction`.
+- Updated dependencies [98bf498]
+- Updated dependencies [64a34be]
+  - @caatinga/core@3.15.0
+  - @caatinga/zk@3.15.0
+
+## 3.14.2
+
+### Patch Changes
+
+- ed64e18: `ctg smoke` without `--source` now uses the identity it announces (`CAATINGA_SOURCE`, otherwise `alice`) instead of failing with `CAATINGA_SOURCE_ACCOUNT_REQUIRED`. `ctg ci run` without `--source`, which spawns `ctg smoke` without it, works again. On mainnet the `alice` fallback is still refused.
+- 74b2578: `@caatinga/cli` now depends on `tar@^8.1.4` instead of `^7.5.23`. Every tar release up to 8.0.1 is affected by high-severity advisories (symlink escape on extraction, PAX header injection), so installing the CLI made `npm audit --audit-level=high` fail. `ctg identity` import/export behaves the same.
+- 9f3ac89: `ctg doctor` and `ctg status` report bindings as skipped when the project has no `frontend` config, instead of a `✗ bindings unknown` line (doctor) or a warning (status) for every contract. `frontend` is optional, so a backend-only project can now finish `ctg doctor --strict`, `ctg status --strict` and `ctg ci run --strict` clean. When `frontend.bindingsOutput` is configured, stale, missing and unknown bindings are reported and block `--strict` exactly as before.
+- Updated dependencies [edeb36e]
+- Updated dependencies [8b590c6]
+  - @caatinga/core@3.14.2
+  - @caatinga/zk@3.14.2
+
+## 3.14.1
+
+### Patch Changes
+
+- 38c723b: `ctg zk invoke --help` no longer calls `--embed-vk` "not supported end-to-end yet". The flag works since 3.13.0; the help text now says it calls `verify_proof_embedded` and needs `ctg zk build --embed-vk` plus the rebuilt verifier on chain. Behavior is unchanged.
+- Updated dependencies [a4cc348]
+- Updated dependencies [9fcf754]
+- Updated dependencies [57b232d]
+  - @caatinga/zk@3.14.1
+  - @caatinga/core@3.14.1
+
 ## 3.14.0
 
 ### Patch Changes

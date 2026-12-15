@@ -158,6 +158,68 @@ describe("doctor command", () => {
     expect(process.exitCode).toBe(1);
   });
 
+  it("should_report_bindings_as_skipped_and_stay_ready_under_strict_when_no_frontend_is_configured", async () => {
+    evaluateDeployCoverageMock.mockResolvedValue({
+      complete: true,
+      lines: [{ name: "app", ok: true, contractId: "C".padEnd(56, "A") }],
+    });
+    evaluateBindingCoverageMock.mockResolvedValue({
+      lines: [
+        {
+          name: "app",
+          status: "unknown",
+          reason: "frontend bindings are not configured",
+          fix: "Add frontend.bindingsOutput to caatinga.config.ts",
+          skipped: true,
+        },
+      ],
+      allFresh: true,
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createDoctorProgram().parseAsync(["node", "caatinga", "doctor", "--strict"]);
+
+      const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("Bindings (testnet): skipped (no frontend configured)");
+      expect(output).toContain("Add frontend.bindingsOutput to caatinga.config.ts");
+      expect(output).not.toContain("✗ app");
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("should_keep_blocking_under_strict_when_configured_bindings_are_stale", async () => {
+    evaluateDeployCoverageMock.mockResolvedValue({
+      complete: true,
+      lines: [{ name: "app", ok: true, contractId: "C".padEnd(56, "A") }],
+    });
+    evaluateBindingCoverageMock.mockResolvedValue({
+      lines: [
+        {
+          name: "app",
+          status: "stale",
+          reason: "wasmHash changed since last generate",
+          fix: "Run: npx ctg generate app --network testnet",
+        },
+      ],
+      allFresh: false,
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createDoctorProgram().parseAsync(["node", "caatinga", "doctor", "--strict"]);
+
+      const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+      expect(output).toContain("✗ app — bindings stale");
+      expect(output).not.toContain("skipped (no frontend configured)");
+      expect(process.exitCode).toBe(1);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
   it("should_report_the_cli_release_channel_without_blocking_readiness", async () => {
     evaluateDeployCoverageMock.mockResolvedValue({ complete: true, lines: [] });
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});

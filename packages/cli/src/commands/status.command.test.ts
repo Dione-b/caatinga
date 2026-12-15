@@ -198,6 +198,52 @@ describe("status command", () => {
     }
   });
 
+  it.each([true, false])(
+    "prints one project-wide bindings hint with deployed=%s under --strict",
+    async (deployed) => {
+      loadConfigMock.mockResolvedValue({ ...config, frontend: undefined });
+      process.exitCode = undefined;
+      collectProjectStatusMock.mockResolvedValue({
+        ...status,
+        networks: ["testnet", "local"].map((network) => ({
+          network,
+          contracts: [
+            {
+              ...status.networks[0].contracts[0],
+              deployed,
+              bindings: {
+                contractName: "counter",
+                status: "unknown",
+                outputDir: "",
+                marker: null,
+                reason: "frontend bindings are not configured",
+                frontendUnconfigured: true,
+              },
+            },
+          ],
+        })),
+      });
+      const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+      const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+      try {
+        await createStatusProgram().parseAsync(["node", "caatinga", "status", "--strict"]);
+
+        const output = logSpy.mock.calls.map((call) => call.join(" ")).join("\n");
+        expect(output).toContain("skipped");
+        expect(output.split("Bindings skipped (no frontend configured).")).toHaveLength(2);
+        expect(output).not.toMatch(/Bindings unknown for counter/);
+        expect(warnSpy.mock.calls.map((call) => call.join(" ")).join("\n")).not.toMatch(
+          /Bindings unknown for counter/
+        );
+        expect(process.exitCode).toBeUndefined();
+      } finally {
+        logSpy.mockRestore();
+        warnSpy.mockRestore();
+      }
+    }
+  );
+
   it("documents_every_non_fresh_status_in_the_strict_help", () => {
     const strict = createStatusProgram()
       .commands.find((command) => command.name() === "status")

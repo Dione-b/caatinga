@@ -13,7 +13,11 @@ vi.mock("../shell/run-command.js", () => ({
   runCommand,
 }));
 
-import { runPostDeployHooks } from "./run-post-deploy.js";
+import {
+  assertPostDeployFrom,
+  getFailedPostDeployHook,
+  runPostDeployHooks,
+} from "./run-post-deploy.js";
 
 const CONTRACT_ID = `C${"5".repeat(55)}`;
 
@@ -113,6 +117,114 @@ describe("runPostDeployHooks", () => {
     ]);
     expect(invokeCalls()).toHaveLength(2);
     expect(retries).toEqual([{ attempt: 1, maxAttempts: 2, delayMs: 0 }]);
+  });
+
+  describe("transactions Stellar CLI signed before failing", () => {
+    const SIGNED_HASH = "c5551fc3ca8f37dfbb5566680192d3124c811b09fb6e3e711b153f93d9a4aa4c";
+
+    function failAfterSigning(hint: string) {
+      return new CaatingaError(
+        "Command failed: stellar contract invoke",
+        CaatingaErrorCode.INVOKE_FAILED,
+        hint,
+        {
+          stderr: [
+            "ℹ️  Simulating transaction…",
+            `ℹ️  Signing transaction: ${SIGNED_HASH}`,
+            "🌎 Sending transaction…",
+          ].join("\n"),
+        }
+      );
+    }
+
+    it("does_not_retry_a_signed_transaction_that_timed_out_and_reports_its_hash", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          throw failAfterSigning("error: transaction submission timeout");
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({
+        config,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0, 0],
+      }).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ code: CaatingaErrorCode.INVOKE_FAILED });
+      expect(invokeCalls()).toHaveLength(1);
+      expect(getFailedPostDeployHook(error)).toMatchObject({
+        position: 1,
+        invokeCompleted: false,
+        unconfirmedTransactionHash: SIGNED_HASH,
+      });
+    });
+
+    it("still_retries_a_signed_transaction_rejected_with_bad_sequence", async () => {
+      let attempts = 0;
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          attempts += 1;
+          if (attempts === 1) {
+            throw failAfterSigning("transaction failed: TxBadSeq");
+          }
+          return { stdout: "ok", stderr: "", all: "ok" };
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      await expect(
+        runPostDeployHooks({ config, source: "alice", cwd: tmpDir, hookRetryDelaysMs: [0] })
+      ).resolves.toHaveLength(1);
+      expect(invokeCalls()).toHaveLength(2);
+    });
+
+    it("leaves_the_hash_out_when_nothing_was_signed", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          throw new CaatingaError(
+            "Command failed: stellar contract invoke",
+            CaatingaErrorCode.INVOKE_FAILED,
+            "simulation failed: contract trap",
+            { stderr: "ℹ️  Simulating transaction…" }
+          );
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({ config, source: "alice", cwd: tmpDir }).catch(
+        (caught: unknown) => caught
+      );
+
+      expect(getFailedPostDeployHook(error)).not.toHaveProperty("unconfirmedTransactionHash");
+    });
+  });
+
+  it("finds_the_failed_hook_through_a_wrapping_error", async () => {
+    runCommand.mockImplementation(async (command: string, args: string[]) => {
+      if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+        throw new CaatingaError(
+          "Command failed: stellar contract invoke",
+          CaatingaErrorCode.INVOKE_FAILED,
+          "simulation failed: contract trap"
+        );
+      }
+      return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+    });
+
+    const error = await runPostDeployHooks({ config, source: "alice", cwd: tmpDir }).catch(
+      (caught: unknown) => caught
+    );
+    const wrapped = new CaatingaError(
+      "Wiring failed",
+      CaatingaErrorCode.UNEXPECTED_ERROR,
+      undefined,
+      new Error("intermediate", { cause: error })
+    );
+
+    expect(getFailedPostDeployHook(wrapped)).toMatchObject({ position: 1, method: "set_minter" });
+    expect(getFailedPostDeployHook(new Error("unrelated"))).toBeUndefined();
   });
 
   it("should_use_hook_source_override_when_provided", async () => {
@@ -355,5 +467,182 @@ describe("runPostDeployHooks", () => {
         hookRetryDelaysMs: [0],
       })
     ).rejects.toMatchObject({ code: CaatingaErrorCode.INVOKE_FAILED });
+  });
+
+  describe("resume with from", () => {
+    const threeHooks: CaatingaConfig = {
+      ...config,
+      postDeploy: [
+        { contract: "coin", method: "initialize", args: {}, kind: "invoke" },
+        { contract: "coin", method: "set_minter", args: {}, kind: "invoke" },
+        { contract: "coin", method: "set_admin", args: {}, kind: "invoke" },
+      ],
+    };
+
+    function invokedMethods(): string[] {
+      return invokeCalls().map(([, args]) => args[args.indexOf("--") + 1]);
+    }
+
+    it("should_skip_hooks_before_from_and_run_from_it_on", async () => {
+      const result = await runPostDeployHooks({
+        config: threeHooks,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+        from: "coin.set_minter",
+      });
+
+      expect(invokedMethods()).toEqual(["set_minter", "set_admin"]);
+      expect(result.map((hook) => hook.method)).toEqual(["set_minter", "set_admin"]);
+    });
+
+    it("assertPostDeployFrom_validates_without_running_hooks", () => {
+      expect(() => assertPostDeployFrom(threeHooks, "coin.set_minter")).not.toThrow();
+      expect(() => assertPostDeployFrom(threeHooks, "3")).not.toThrow();
+      expect(() => assertPostDeployFrom(threeHooks, "4")).toThrow(
+        expect.objectContaining({ code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND })
+      );
+      expect(() =>
+        assertPostDeployFrom({ ...config, postDeploy: [], postDeployRead: [] }, "1")
+      ).toThrow(expect.objectContaining({ code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND }));
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
+    it("should_accept_a_1_based_position_as_from", async () => {
+      await runPostDeployHooks({
+        config: threeHooks,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+        from: "3",
+      });
+
+      expect(invokedMethods()).toEqual(["set_admin"]);
+    });
+
+    it("should_reject_from_that_matches_no_hook_and_list_valid_ones", async () => {
+      const failure = runPostDeployHooks({
+        config: threeHooks,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+        from: "coin.mint",
+      });
+
+      await expect(failure).rejects.toMatchObject({
+        code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+        hint: expect.stringContaining("2. coin.set_minter"),
+      });
+      await expect(
+        runPostDeployHooks({
+          config: threeHooks,
+          source: "alice",
+          cwd: tmpDir,
+          hookRetryDelaysMs: [0],
+          from: "4",
+        })
+      ).rejects.toMatchObject({ code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND });
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
+    it("should_reject_from_when_no_hooks_are_configured", async () => {
+      const noHooks: CaatingaConfig = { ...config, postDeploy: [], postDeployRead: [] };
+      await expect(
+        runPostDeployHooks({
+          config: noHooks,
+          source: "alice",
+          cwd: tmpDir,
+          hookRetryDelaysMs: [0],
+          from: "1",
+        })
+      ).rejects.toMatchObject({
+        code: CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+        hint: expect.stringContaining("No postDeploy or postDeployRead hooks"),
+      });
+      await expect(
+        runPostDeployHooks({
+          config: noHooks,
+          source: "alice",
+          cwd: tmpDir,
+          hookRetryDelaysMs: [0],
+        })
+      ).resolves.toEqual([]);
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
+    it("should_report_the_failed_hook_so_wire_can_resume_from_it", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          if (args.includes("set_minter")) {
+            throw new CaatingaError(
+              "Command failed: stellar contract invoke",
+              CaatingaErrorCode.INVOKE_FAILED,
+              "simulation failed: contract trap"
+            );
+          }
+          return { stdout: "", stderr: "", all: "" };
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({
+        config: threeHooks,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+      }).catch((caught: unknown) => caught);
+
+      expect(error).toMatchObject({ code: CaatingaErrorCode.INVOKE_FAILED });
+      expect(getFailedPostDeployHook(error)).toEqual({
+        contract: "coin",
+        method: "set_minter",
+        position: 2,
+        invokeCompleted: false,
+        appliedInRun: 1,
+      });
+      expect(invokedMethods()).toEqual(["initialize", "set_minter"]);
+    });
+
+    it("marks a completed invoke when verification fails", async () => {
+      const hook = { ...threeHooks.postDeploy![0], expect: "unexpected-result" };
+      const error = await runPostDeployHooks({
+        config: { ...threeHooks, postDeploy: [hook] },
+        source: "alice",
+        cwd: tmpDir,
+      }).catch((caught: unknown) => caught);
+      expect(error).toMatchObject({ code: CaatingaErrorCode.POST_DEPLOY_VERIFY_FAILED });
+      expect(getFailedPostDeployHook(error)).toMatchObject({ position: 1, invokeCompleted: true });
+    });
+
+    it("should_report_the_correct_position_when_contract_method_repeats", async () => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          if (invokeCalls().length === 2) {
+            throw new CaatingaError(
+              "Command failed: stellar contract invoke",
+              CaatingaErrorCode.INVOKE_FAILED,
+              "simulation failed: contract trap"
+            );
+          }
+          return { stdout: "", stderr: "", all: "" };
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const error = await runPostDeployHooks({
+        config: {
+          ...config,
+          postDeploy: [
+            { contract: "coin", method: "set_minter", args: {}, kind: "invoke" },
+            { contract: "coin", method: "set_minter", args: {}, kind: "invoke" },
+          ],
+        },
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+      }).catch((caught: unknown) => caught);
+
+      expect(getFailedPostDeployHook(error)).toMatchObject({ position: 2, invokeCompleted: false });
+    });
   });
 });

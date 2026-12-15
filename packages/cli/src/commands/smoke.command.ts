@@ -33,7 +33,7 @@ export function registerSmokeCommand(program: Command): void {
         const results = await runSmokeReads({
           config,
           networkName: options.network,
-          source: options.source,
+          source: resolvedSource.source,
         });
 
         let failed = 0;

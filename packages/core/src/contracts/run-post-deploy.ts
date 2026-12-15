@@ -7,6 +7,7 @@ import { checkBinary } from "../shell/check-binary.js";
 import { isTransientCaatingaFailure } from "../shell/is-transient-command-failure.js";
 import { runCommand } from "../shell/run-command.js";
 import { buildStellarNetworkArgs } from "../stellar-cli/build-stellar-network-args.js";
+import { parseSubmittedTransaction } from "../stellar-cli/parse-submitted-transaction.js";
 import { formatNamedCliArgs } from "./format-cli-args.js";
 import { readContract } from "./read-contract.js";
 import { resolveDeployArgs } from "./resolve-deploy-args.js";
@@ -32,6 +33,27 @@ export type RunPostDeployHooksOptions = {
   }) => void;
   /** Override retry backoff delays (primarily for tests). */
   hookRetryDelaysMs?: readonly number[];
+  /**
+   * Resume point: skip every hook before this one. Accepts `contract.method` (first match) or the
+   * hook's 1-based position in run order (postDeploy first, then postDeployRead).
+   */
+  from?: string;
+};
+
+export type FailedPostDeployHook = {
+  contract: string;
+  method: string;
+  /** 1-based position in run order. */
+  position: number;
+  /** The invoke returned successfully before verification failed. */
+  invokeCompleted: boolean;
+  /** Hooks this run applied before the failure (hooks skipped with `from` are not counted). */
+  appliedInRun: number;
+  /**
+   * Set when the invoke failed after Stellar CLI signed this transaction (for example a timeout
+   * after submission), so it may have been applied on-chain. Check it before running the hook again.
+   */
+  unconfirmedTransactionHash?: string;
 };
 
 export type PostDeployHookResult = {
@@ -45,6 +67,92 @@ const DEFAULT_HOOK_RETRY_DELAYS_MS = [2000, 5000] as const;
 
 function isTransientHookFailure(error: unknown): boolean {
   return isTransientCaatingaFailure(error, CaatingaErrorCode.INVOKE_FAILED);
+}
+
+// The network rejects these before applying the transaction, so a signed one did not land.
+const REJECTED_BEFORE_APPLY_PATTERN = /tx_?bad_?seq|bad sequence|bad seq/i;
+
+/** Stellar CLI's stderr from a failed command, when the error carries it. */
+function failedCommandStderr(error: unknown): string {
+  const cause = error instanceof CaatingaError ? error.cause : error;
+  return typeof cause === "object" &&
+    cause !== null &&
+    "stderr" in cause &&
+    typeof cause.stderr === "string"
+    ? cause.stderr
+    : "";
+}
+
+/**
+ * Hash of a transaction Stellar CLI signed before the command failed, when the failure does not
+ * prove it was rejected. Such a transaction may have been applied, so it must not run again blindly.
+ */
+function unconfirmedTransactionHash(error: unknown): string | undefined {
+  const stderr = failedCommandStderr(error);
+  const hash = parseSubmittedTransaction(stderr)?.hash;
+  if (!hash) {
+    return undefined;
+  }
+
+  const text =
+    error instanceof CaatingaError ? `${error.message}\n${error.hint ?? ""}\n${stderr}` : stderr;
+  return REJECTED_BEFORE_APPLY_PATTERN.test(text) ? undefined : hash;
+}
+
+const failedHooks = new WeakMap<object, FailedPostDeployHook>();
+
+/**
+ * The hook a failed `runPostDeployHooks` call stopped at, for a `ctg wire --from` hint. Follows
+ * `cause` links, so an error that wraps the original still reports it.
+ */
+export function getFailedPostDeployHook(error: unknown): FailedPostDeployHook | undefined {
+  let current = error;
+  for (let depth = 0; depth < 10 && typeof current === "object" && current !== null; depth += 1) {
+    const failed = failedHooks.get(current);
+    if (failed) {
+      return failed;
+    }
+    current = "cause" in current ? current.cause : undefined;
+  }
+  return undefined;
+}
+
+function hookLabel(hook: PostDeployHook): string {
+  return `${hook.contract}.${hook.method}`;
+}
+
+function resolveFromIndex(hooks: PostDeployHook[], from: string): number {
+  const trimmed = from.trim();
+  let index = -1;
+  if (/^\d+$/.test(trimmed)) {
+    const position = Number(trimmed);
+    if (position >= 1 && position <= hooks.length) {
+      index = position - 1;
+    }
+  } else {
+    index = hooks.findIndex((hook) => hookLabel(hook) === trimmed);
+  }
+
+  if (index === -1) {
+    const valid = hooks.map((hook, i) => `  ${i + 1}. ${hookLabel(hook)}`).join("\n");
+    throw new CaatingaError(
+      `--from "${from}" does not match any post-deploy hook.`,
+      CaatingaErrorCode.WIRE_FROM_NOT_FOUND,
+      hooks.length === 0
+        ? "No postDeploy or postDeployRead hooks are configured in caatinga.config.ts."
+        : `Use contract.method or a position:\n${valid}`
+    );
+  }
+
+  return index;
+}
+
+/**
+ * Throws `CAATINGA_WIRE_FROM_NOT_FOUND` when `from` matches no configured hook. Lets callers
+ * reject a bad `--from` before asking for confirmation or touching the network.
+ */
+export function assertPostDeployFrom(config: CaatingaConfig, from: string): void {
+  resolveFromIndex(collectHooks(config), from);
 }
 
 function collectHooks(config: CaatingaConfig): PostDeployHook[] {
@@ -113,6 +221,10 @@ export async function runPostDeployHooks(
   const hooks = collectHooks(options.config);
 
   if (hooks.length === 0) {
+    // A selector with nothing to select is an error, not a silent no-op.
+    if (options.from !== undefined) {
+      resolveFromIndex(hooks, options.from);
+    }
     return [];
   }
 
@@ -120,10 +232,46 @@ export async function runPostDeployHooks(
   const source = assertSafeSourceAccount(options.source);
   const artifacts = await readArtifacts(cwd);
   const results: PostDeployHookResult[] = [];
+  const startIndex = options.from === undefined ? 0 : resolveFromIndex(hooks, options.from);
 
   await checkBinary("stellar", "Install Stellar CLI before running ctg wire.");
 
-  for (const hook of hooks) {
+  for (let index = startIndex; index < hooks.length; index += 1) {
+    const hook = hooks[index];
+    let invokeCompleted = false;
+    try {
+      const result = await runHook(hook);
+      invokeCompleted = result.kind === "invoke";
+      const expected = await resolveHookExpect(hook, {
+        artifacts,
+        network: network.name,
+        hookSource: hook.source || source,
+        cwd,
+      });
+      if (expected !== undefined) {
+        assertExpect(result.result ?? "", expected, `"${hook.contract}.${hook.method}"`);
+      }
+      results.push(result);
+    } catch (error) {
+      if (typeof error === "object" && error !== null) {
+        const unconfirmedHash =
+          hook.kind === "read" || invokeCompleted ? undefined : unconfirmedTransactionHash(error);
+        failedHooks.set(error, {
+          contract: hook.contract,
+          method: hook.method,
+          position: index + 1,
+          invokeCompleted,
+          appliedInRun: index - startIndex,
+          ...(unconfirmedHash && { unconfirmedTransactionHash: unconfirmedHash }),
+        });
+      }
+      throw error;
+    }
+  }
+
+  return results;
+
+  async function runHook(hook: PostDeployHook): Promise<PostDeployHookResult> {
     assertSorobanSymbol(hook.method, "postDeploy method");
 
     if (!options.config.contracts[hook.contract]) {
@@ -191,7 +339,9 @@ export async function runPostDeployHooks(
       async function invokeWithRetry(): Promise<{ stdout: string; stderr: string; all: string }> {
         return withRetries({
           delays: retryDelaysMs,
-          isRetryable: isTransientHookFailure,
+          // A transaction Stellar CLI already signed may have landed: retrying could apply it twice.
+          isRetryable: (error) =>
+            isTransientHookFailure(error) && unconfirmedTransactionHash(error) === undefined,
           onRetry: ({ attempt, maxAttempts, delayMs }) => {
             options.onTransientHookRetry?.({
               hook: {
@@ -232,24 +382,11 @@ export async function runPostDeployHooks(
       output = (result.stdout || result.all || "").trim();
     }
 
-    const resolvedExpect = await resolveHookExpect(hook, {
-      artifacts,
-      network: network.name,
-      hookSource,
-      cwd,
-    });
-
-    if (resolvedExpect !== undefined) {
-      assertExpect(output, resolvedExpect, `"${hook.contract}.${hook.method}"`);
-    }
-
-    results.push({
+    return {
       contract: hook.contract,
       method: hook.method,
       result: output || undefined,
       kind: hookKind,
-    });
+    };
   }
-
-  return results;
 }

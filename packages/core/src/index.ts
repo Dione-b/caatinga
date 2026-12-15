@@ -164,8 +164,11 @@ export {
 } from "./contracts/format-cli-args.js";
 export {
   runPostDeployHooks,
+  assertPostDeployFrom,
+  getFailedPostDeployHook,
   type RunPostDeployHooksOptions,
   type PostDeployHookResult,
+  type FailedPostDeployHook,
 } from "./contracts/run-post-deploy.js";
 export {
   syncFrontendEnv,

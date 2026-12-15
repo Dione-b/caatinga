@@ -1,5 +1,41 @@
 ## Breaking changes policy
 
+## 3.16.0
+
+### Minor Changes
+
+- 75a5731: `ctg wire --from` now rejects a value that matches no hook before the mainnet confirmation prompt, instead of asking you to confirm and then failing. Core exports `assertPostDeployFrom(config, from)` for the same early check. When an invoke succeeds and its verification fails, `ctg wire` and `ctg deploy` print the full resume command for the next hook, and no longer suggest a `--from` past the last hook.
+
+### Patch Changes
+
+- f0627f6: Post-deploy hooks no longer retry an invoke automatically once Stellar CLI has signed its transaction (for example a timeout after submission), since it may already be applied; `TxBadSeq` rejections are still retried. `getFailedPostDeployHook()` reports the signed hash as `unconfirmedTransactionHash` and follows `cause` links through wrapping errors, and `ctg wire` / `ctg deploy` tell you to check that transaction before running the hook again. The transaction hash reader falls back to the explorer link when the signing line is missing, so `ctg invoke` keeps printing the hash if Stellar CLI rewords that line.
+
+## 3.15.0
+
+### Minor Changes
+
+- 64a34be: `ctg wire --from <contract.method|position>` resumes post-deploy wiring at a given hook instead of starting again from the first one. A later failure leaves earlier confirmed writes on-chain. Restarting from the first hook can repeat a write or fail on a one-time call such as `initialize`. Read hooks only simulate. Recovery commands use the hook position. If an invoke succeeds and its verification fails, the CLI asks the operator to check the on-chain state before continuing. Core exports `getFailedPostDeployHook(error)` and `runPostDeployHooks` accepts `from`; a value that matches no hook fails with the new code `CAATINGA_WIRE_FROM_NOT_FOUND`.
+
+### Patch Changes
+
+- 98bf498: `ctg invoke` now prints the transaction hash (`Transaction: <hash>`) and the explorer link Stellar CLI reports (`Explorer: <url>`) after a submitted call, instead of dropping Stellar CLI's stderr. `invokeContract()` returns them as an optional `transaction: { hash, explorerUrl? }`; simulated calls return no `transaction`.
+
+## 3.14.2
+
+### Patch Changes
+
+- edeb36e: Method args that are contract IDs (`C...`), muxed addresses (`M...`), integers or 64-char hex values are no longer treated as CLI identity aliases. Resolved `${contracts.<name>.contractId}` placeholders in `postDeploy`, `postDeployRead` and `smoke.reads`, and numeric or hash args in `ctg invoke` / `ctg read`, no longer fail with `CAATINGA_ADDRESS_ALIAS_UNRESOLVED`.
+
+  Compatibility: if an existing script uses an identity alias such as `123` as a method argument (for example, `--owner 123`), Caatinga now forwards that value literally. The same applies to aliases shaped like a contract ID, a muxed account address, or a 64-character hexadecimal value. To keep passing the identity's address, replace the argument with its `G...` address or use an alias such as `owner123`. This change applies to method arguments, including those in hooks and smoke reads. Signer selection via `--source` is unchanged.
+
+- 8b590c6: Binding markers, the frontend env file, and the frontend `package.json` are now written atomically (temp file + rename), so an interrupted write can no longer leave them truncated. The shared `atomicWriteFile` helper preserves the existing file mode and writes through symlinks (#84).
+
+## 3.14.1
+
+### Patch Changes
+
+- 57b232d: `evaluateWasmDrift` now validates the network with `resolveNetwork` and throws `CAATINGA_NETWORK_NOT_FOUND` for unknown networks instead of silently reporting no drift (#87).
+
 ## 3.14.0
 
 ### Minor Changes

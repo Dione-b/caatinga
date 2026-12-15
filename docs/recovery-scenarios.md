@@ -21,27 +21,40 @@ Actionable recovery paths for common failure modes. For the full error reference
 
 ## Invalid artifacts
 
-| Code                          | Recovery command                                                                                |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `CAATINGA_ARTIFACT_NOT_FOUND` | `ctg init` or copy `caatinga.artifacts.json` from a teammate                                    |
-| `CAATINGA_ARTIFACT_INVALID`   | Fix JSON manually, or delete and redeploy: `ctg deploy --network <network> --source <identity>` |
-| Unsupported schema version    | Upgrade CLI: `npm install -g @caatinga/cli@latest`                                              |
+| Code                          | Recovery command                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `CAATINGA_ARTIFACT_NOT_FOUND` | Restore `caatinga.artifacts.json` from backup or run `ctg doctor` for in-place recovery guidance. |
+| `CAATINGA_ARTIFACT_INVALID`   | Back up the file, then repair the JSON or restore a known-good copy.                              |
+| Unsupported schema version    | Upgrade CLI: `npm install -g @caatinga/cli@latest`                                                |
 
 **Migration:** `ctg migrate artifacts` upgrades schema v1 → v2 on disk.
 
 ### Malformed contract identifiers
 
-After a CLI upgrade, an existing artifact can fail validation if a recorded
-`contractId` is not a 56-character Stellar contract strkey (`C` plus 55
-base32 characters) or a `wasmHash` is not 64 lowercase hexadecimal characters.
-Do not weaken the schema or deploy using the malformed value. Copy the file for
-backup, identify the affected `networks.<name>.contracts.<contract>` entry,
-then re-derive the values from the deployment (for example with
-`ctg inspect --network <network>` or the Stellar CLI) and replace only the
-invalid fields. If the deployment cannot be verified, remove that contract
-entry and run `ctg deploy --network <network> --source <identity>` to create a
-fresh record. `ctg migrate artifacts` only changes the schema version; it does
-not repair identifier formats.
+An existing manifest can fail when a recorded `contractId` is outside the
+Stellar contract ID format (`C` followed by 55 base32 characters) or a
+`wasmHash` is outside the format of 64 lowercase hexadecimal characters.
+
+1. Back up `caatinga.artifacts.json` and use the field paths in the error to
+   find each affected contract or history entry.
+2. Recover the values from a known-good backup or deployment records for the
+   same network. With an independently verified contract ID, you can also
+   look up the deployed contract and its WASM hash through Stellar CLI or
+   an explorer. Replace only the invalid values. For a history entry, verify
+   against that historical deployment or upgrade and keep the active record intact.
+3. After repairing the manifest, run `ctg inspect <contract> --network <network>`
+   to check reachability. The manifest must pass validation before `ctg inspect`
+   can check the network.
+
+If you cannot recover an active record and intend to replace the contract, keep
+the backup and remove only that contract entry from the working manifest.
+After repairing any other validation errors, build the contract if necessary
+and run `ctg deploy <contract> --network <network> --source <identity>`. This
+creates a new contract ID with fresh state. Review wiring and update consumers that
+still reference the old ID.
+
+`ctg migrate artifacts` upgrades the schema version. It requires a valid
+manifest first.
 
 ---
 

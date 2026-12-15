@@ -61,6 +61,13 @@ export function registerInvokeCommand(program: Command): void {
           logger.info(`Contract: ${result.target.contractName}`);
           logger.info(`Method: ${result.target.method}`);
 
+          if (result.transaction) {
+            logger.info(`Transaction: ${result.transaction.hash}`);
+            if (result.transaction.explorerUrl) {
+              logger.info(`Explorer: ${result.transaction.explorerUrl}`);
+            }
+          }
+
           if (result.result) {
             logger.info("");
             logger.info(result.result);
