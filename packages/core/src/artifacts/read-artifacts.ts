@@ -32,7 +32,7 @@ export async function readArtifacts(cwd = process.cwd()): Promise<CaatingaArtifa
       throw new CaatingaError(
         "caatinga.artifacts.json was not found.",
         CaatingaErrorCode.ARTIFACT_NOT_FOUND,
-        "Run ctg init, or create the artifacts file before deploying or generating bindings."
+        "Restore caatinga.artifacts.json from backup, or run ctg doctor for instructions to create it in the current project before the first deployment."
       );
     }
 

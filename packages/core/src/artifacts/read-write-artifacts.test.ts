@@ -58,6 +58,22 @@ describe("writeArtifacts and readArtifacts", () => {
     });
   });
 
+  it("reports a missing manifest without evaluating project configuration", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
+    const marker = path.join(tmpDir, "config-evaluated");
+    await writeFile(
+      path.join(tmpDir, "caatinga.config.ts"),
+      `import { writeFileSync } from "node:fs"; writeFileSync(${JSON.stringify(marker)}, "evaluated");`,
+      "utf8"
+    );
+
+    await expect(readArtifacts(tmpDir)).rejects.toMatchObject({
+      code: CaatingaErrorCode.ARTIFACT_NOT_FOUND,
+      hint: expect.stringContaining("run ctg doctor"),
+    });
+    await expect(readFile(marker, "utf8")).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it("should_throw_CAATINGA_ARTIFACT_INVALID_when_json_malformed", async () => {
     tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-art-"));
     await writeFile(path.join(tmpDir, "caatinga.artifacts.json"), "{", "utf8");

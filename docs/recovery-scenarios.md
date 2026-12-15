@@ -21,11 +21,11 @@ Actionable recovery paths for common failure modes. For the full error reference
 
 ## Invalid artifacts
 
-| Code                          | Recovery command                                                                                |
-| ----------------------------- | ----------------------------------------------------------------------------------------------- |
-| `CAATINGA_ARTIFACT_NOT_FOUND` | `ctg init` or copy `caatinga.artifacts.json` from a teammate                                    |
-| `CAATINGA_ARTIFACT_INVALID`   | Fix JSON manually, or delete and redeploy: `ctg deploy --network <network> --source <identity>` |
-| Unsupported schema version    | Upgrade CLI: `npm install -g @caatinga/cli@latest`                                              |
+| Code                          | Recovery command                                                                                  |
+| ----------------------------- | ------------------------------------------------------------------------------------------------- |
+| `CAATINGA_ARTIFACT_NOT_FOUND` | Restore `caatinga.artifacts.json` from backup or run `ctg doctor` for in-place recovery guidance. |
+| `CAATINGA_ARTIFACT_INVALID`   | Back up the file, then repair the JSON or restore a known-good copy.                              |
+| Unsupported schema version    | Upgrade CLI: `npm install -g @caatinga/cli@latest`                                                |
 
 **Migration:** `ctg migrate artifacts` upgrades schema v1 → v2 on disk.
 
