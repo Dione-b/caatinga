@@ -13,6 +13,7 @@ vi.mock("../shell/run-command.js", () => ({
 }));
 
 import { deployContract } from "./deploy-contract.js";
+import { writeBuildStamp } from "./wasm.js";
 
 // Strkeys are base32 (A-Z2-7), so "1" would never appear in a real contract ID.
 const CONTRACT_ID = `C${"5".repeat(55)}`;
@@ -702,6 +703,49 @@ describe("deployContract", () => {
 
     expect(result.staleWasmWarning).toBeUndefined();
     expect(result.contractId).toBe(CONTRACT_ID);
+  });
+
+  it("should_return_stale_wasm_warning_when_buildFeatures_changed_since_build", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-deploy-stale-features-"));
+    const wasmPath = path.join(tmpDir, "rel", "counter.wasm");
+    await mkdir(path.dirname(wasmPath), { recursive: true });
+    await writeFile(wasmPath, Buffer.from("wasm-bytes"), "utf8");
+    await writeBuildStamp({ wasmPath, buildFeatures: ["--features", "v2"] });
+    await writeArtifacts(createInitialArtifacts("app"), tmpDir);
+
+    const result = await deployContract({
+      config: baseConfig,
+      contractName: "counter",
+      networkName: "testnet",
+      source: "alice",
+      cwd: tmpDir,
+    });
+
+    expect(result.staleWasmWarning).toBe(
+      'WASM for "counter" was built with buildFeatures ["--features","v2"], ' +
+        "but caatinga.config.ts now sets []. Run `ctg build counter` before deploy."
+    );
+  });
+
+  it("should_ignore_build_stamp_that_belongs_to_another_wasm", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-deploy-foreign-stamp-"));
+    const wasmPath = path.join(tmpDir, "rel", "counter.wasm");
+    await mkdir(path.dirname(wasmPath), { recursive: true });
+    await writeFile(wasmPath, Buffer.from("old-wasm"), "utf8");
+    await writeBuildStamp({ wasmPath, buildFeatures: ["--features", "v2"] });
+    // Rebuilt outside `ctg build` (e.g. a workspace build): the stamp no longer describes this WASM.
+    await writeFile(wasmPath, Buffer.from("new-wasm"), "utf8");
+    await writeArtifacts(createInitialArtifacts("app"), tmpDir);
+
+    const result = await deployContract({
+      config: baseConfig,
+      contractName: "counter",
+      networkName: "testnet",
+      source: "alice",
+      cwd: tmpDir,
+    });
+
+    expect(result.staleWasmWarning).toBeUndefined();
   });
 
   it("should_throw_DEPLOY_ARG_PLACEHOLDER_UNRESOLVED_when_resolved_args_still_contain_placeholders", async () => {

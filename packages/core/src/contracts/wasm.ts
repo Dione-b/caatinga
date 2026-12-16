@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { access, readdir, readFile, stat } from "node:fs/promises";
+import { access, readdir, readFile, stat, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { CaatingaError, CaatingaErrorCode } from "../errors/CaatingaError.js";
 import {
@@ -230,5 +230,65 @@ export function formatStaleWasmWarning(contractName: string): string {
   return (
     `WASM for "${contractName}" may be stale: contract sources under src/ are newer than the WASM file. ` +
     "Run `ctg build` before deploy."
+  );
+}
+
+type BuildStamp = {
+  wasmHash: string;
+  buildFeatures: string[];
+};
+
+/** Sidecar written by `ctg build` next to the WASM, recording the build flags it was compiled with. */
+export function buildStampPath(wasmPath: string): string {
+  return `${wasmPath}.caatinga-build.json`;
+}
+
+export async function writeBuildStamp(input: {
+  wasmPath: string;
+  buildFeatures: string[];
+}): Promise<void> {
+  const stamp: BuildStamp = {
+    wasmHash: await hashWasm(input.wasmPath),
+    buildFeatures: input.buildFeatures,
+  };
+  await writeFile(buildStampPath(input.wasmPath), `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
+}
+
+/**
+ * Best-effort: the `buildFeatures` the WASM was built with, when they differ from the configured
+ * ones. Returns undefined when there is no stamp, or when the stamp belongs to another WASM
+ * (rebuilt outside `ctg build`, e.g. a workspace build).
+ */
+export async function findBuildFeaturesMismatch(input: {
+  wasmPath: string;
+  wasmHash: string;
+  buildFeatures: string[];
+}): Promise<string[] | undefined> {
+  let stamp: BuildStamp;
+  try {
+    stamp = JSON.parse(await readFile(buildStampPath(input.wasmPath), "utf8")) as BuildStamp;
+  } catch {
+    return undefined;
+  }
+
+  if (stamp.wasmHash !== input.wasmHash || !Array.isArray(stamp.buildFeatures)) {
+    return undefined;
+  }
+
+  const same =
+    stamp.buildFeatures.length === input.buildFeatures.length &&
+    stamp.buildFeatures.every((arg, index) => arg === input.buildFeatures[index]);
+  return same ? undefined : stamp.buildFeatures;
+}
+
+export function formatBuildFeaturesMismatchWarning(input: {
+  contractName: string;
+  builtWith: string[];
+  configured: string[];
+}): string {
+  return (
+    `WASM for "${input.contractName}" was built with buildFeatures ${JSON.stringify(input.builtWith)}, ` +
+    `but caatinga.config.ts now sets ${JSON.stringify(input.configured)}. ` +
+    `Run \`ctg build ${input.contractName}\` before deploy.`
   );
 }
