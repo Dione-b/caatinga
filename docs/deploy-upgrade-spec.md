@@ -27,6 +27,24 @@ This document details the specifications, behaviors, and transition rules for co
   - Updates the active `wasmHash` and compilation metadata under the current contract entry.
 - **Triggers:** `ctg upgrade <contractName> --source <identity>` (see [CLI — upgrade](./cli.md))
 
+#### Ordering: the ledger changes before the artifacts
+
+`ctg upgrade` runs these steps in this order:
+
+1. Build (unless `--no-build`).
+2. Upload the WASM.
+3. Invoke `upgrade(new_wasm_hash)`. From the moment this transaction is confirmed, the contract runs the new WASM.
+4. Write `caatinga.artifacts.json` with the new `wasmHash` and the `history` entry.
+
+Between steps 3 and 4, the artifacts still describe the old WASM while the contract already runs the new one. The window
+is usually about a second. If the process is interrupted between the two steps, it stays open until the artifacts are
+repaired (see [Interrupted deploy](./recovery-scenarios.md#interrupted-deploy)).
+
+Tools that only read the artifacts at startup are not affected. A long-running service that reloads the artifacts while
+it sends transactions can, during the window, build a call for an interface the contract no longer has. To guard
+against it, compare the contract's on-chain WASM hash with the artifact's `wasmHash` before each write, and pause writes
+while they differ. Reads can continue.
+
 ### Redeploy
 
 - **Definition:** Deploying a brand new instance of a previously deployed contract, generating a new `contractId`.
