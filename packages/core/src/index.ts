@@ -28,6 +28,7 @@ export { collectDeploymentMetadata, type CollectMetadataInput } from "./artifact
 export { migrateArtifactsToV2 } from "./artifacts/migrate-artifacts.js";
 export { migrateArtifactsFile } from "./artifacts/migrate-artifacts-file.js";
 export { rollbackContractArtifact } from "./artifacts/rollback-artifact.js";
+export { listLineageContractIds } from "./artifacts/lineage-contract-ids.js";
 export { CURRENT_ARTIFACTS_SCHEMA_VERSION } from "./artifacts/artifact.schema.js";
 export {
   collectProjectStatus,
