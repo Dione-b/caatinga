@@ -116,12 +116,12 @@ When `useFreshSymbol` is `true`, Caatinga adds a `symbol` argument with a fresh 
 
 `ZkCircuitConfig` (each value in `zk.circuits`):
 
-| Field              | Type           | Required | Notes                                   |
-| ------------------ | -------------- | -------- | --------------------------------------- |
-| `path`             | string (min 1) | yes      | directory containing `.circom` files    |
-| `protocol`         | `"groth16"`    | yes      | only Groth16 supported today            |
-| `curve`            | `"bls12381"`   | yes      | only BLS12-381 supported today          |
-| `verifierContract` | string         | no       | contract name for on-chain verification |
+| Field              | Type           | Required | Notes                                              |
+| ------------------ | -------------- | -------- | -------------------------------------------------- |
+| `path`             | string (min 1) | yes      | directory containing the entry point `main.circom` |
+| `protocol`         | `"groth16"`    | yes      | only Groth16 supported today                       |
+| `curve`            | `"bls12381"`   | yes      | only BLS12-381 supported today                     |
+| `verifierContract` | string         | no       | contract name for on-chain verification            |
 
 ### Example: postDeploy, postDeployRead, and smoke
 

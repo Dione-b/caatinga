@@ -53,7 +53,7 @@ npm install
 
 npx ctg build verifier
 npx ctg zk build main
-npx ctg zk estimate verify main
+npx ctg estimate verify main
 npx ctg doctor --network testnet
 npx ctg deploy verifier --network testnet --source alice
 npx ctg zk prove main
