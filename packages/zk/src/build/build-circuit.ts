@@ -21,6 +21,8 @@ export type BuildCircuitOptions = {
   circuitPath: string;
   artifactsDir: string;
   embedVk: boolean;
+  /** Verifier contract crate path, relative to the project root or absolute. */
+  verifierPath?: string;
   progress?: ZkInstallProgress;
 };
 
@@ -59,7 +61,7 @@ export async function buildCircuit(options: BuildCircuitOptions): Promise<void> 
   }
 
   if (options.embedVk) {
-    await writeEmbeddedVk(artifacts.verificationKey);
+    await writeEmbeddedVk(artifacts.verificationKey, undefined, options.verifierPath);
   }
 
   if (reusesMpcCeremony) {

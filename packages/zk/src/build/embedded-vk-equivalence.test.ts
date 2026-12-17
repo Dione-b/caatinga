@@ -59,15 +59,14 @@ function equivalenceTestRust(options: {
   return `#![cfg(test)]
 extern crate std;
 
+use ark_ff::{BigInteger, PrimeField};
 use soroban_sdk::{
-    crypto::bls12_381::{
-        Bls12381Fr as Fr, Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine,
-    },
+    crypto::bls12_381::{Bls12381G1Affine as G1Affine, Bls12381G2Affine as G2Affine},
     testutils::Address as _,
-    Address, Env, Vec, U256,
+    Address, Bytes, Env, Vec, U256,
 };
 
-use crate::{Groth16Verifier, Groth16VerifierClient, Proof, VerificationKey};
+use crate::{Groth16Error, Groth16Verifier, Groth16VerifierClient, Proof, VerificationKey};
 
 fn proof(env: &Env) -> Proof {
     Proof {
@@ -87,8 +86,8 @@ fn dynamic_vk(env: &Env) -> VerificationKey {
     }
 }
 
-fn signals(env: &Env, value: u32) -> Vec<Fr> {
-    Vec::from_array(env, [Fr::from_u256(U256::from_u32(env, value))])
+fn signals(env: &Env, value: u32) -> Vec<U256> {
+    Vec::from_array(env, [U256::from_u32(env, value)])
 }
 
 #[test]
@@ -104,6 +103,14 @@ fn embedded_and_dynamic_vk_agree() {
     assert!(!client.verify_proof(&vk, &proof, &bad));
     assert_eq!(client.verify_proof_embedded(&proof, &good), ${options.expectEmbeddedMatch});
     assert!(!client.verify_proof_embedded(&proof, &bad));
+
+    let modulus = ark_bls12_381::Fr::MODULUS.to_bytes_be();
+    let r = U256::from_be_bytes(&env, &Bytes::from_slice(&env, &modulus));
+    let aliased = Vec::from_array(&env, [U256::from_u32(&env, ${options.publicSignal}).add(&r)]);
+    assert_eq!(
+        client.try_verify_proof_embedded(&proof, &aliased),
+        Err(Ok(Groth16Error::NonCanonicalSignal))
+    );
 }
 `;
 }

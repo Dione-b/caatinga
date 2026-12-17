@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -107,6 +107,26 @@ describe("buildCircuit with imported MPC ceremony", () => {
       throw new Error("expected the MPC manifest to survive the rebuild");
     }
     expect(manifest.circuitHash).toBe(circuitHash);
+  });
+
+  it("writes the verification key to the selected crate", async () => {
+    await seedMpcCeremony();
+    const vk = await readFile(path.join(fixtureDir, "multiplier/verification_key.json"), "utf8");
+    await writeFile(path.join(artifactsDir, "verification_key.json"), vk);
+    const verifierPath = path.join(tmpRoot, "crates", "custom-verifier");
+    await mkdir(path.join(verifierPath, "src"), { recursive: true });
+
+    await buildCircuit({
+      circuitName: "main",
+      circuitPath,
+      artifactsDir,
+      embedVk: true,
+      verifierPath,
+    });
+
+    await expect(readFile(path.join(verifierPath, "src/vk.rs"), "utf8")).resolves.toBe(
+      generateVkRust(vk)
+    );
   });
 
   it("should_fail_when_the_circuit_source_changed_after_the_ceremony", async () => {

@@ -15,6 +15,7 @@ pub enum DataKey {
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum CounterError {
+    /// The counter has reached the maximum value of a u32.
     Overflow = 1,
 }
 

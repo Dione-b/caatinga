@@ -1,5 +1,6 @@
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
+import { stripVTControlCharacters } from "node:util";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import type { Command } from "commander";
@@ -154,6 +155,18 @@ describe("createProgram", () => {
     expect(helpInformation).toContain("Status & Diagnostics:");
     expect(helpInformation).toContain("Zero-Knowledge (ZK) Proofs:");
     expect(helpInformation).toContain("Automation & CI:");
+  });
+
+  it("ends the top-level help with a numbered quick start that uses the program name", () => {
+    const program = createProgram();
+    const helpInformation = stripVTControlCharacters(program.helpInformation());
+    const name = program.name();
+
+    expect(helpInformation).toContain("Quick start:");
+    expect(helpInformation).toMatch(new RegExp(`1\\. ${name} init my-dapp\\s+create a project`));
+    expect(helpInformation).toMatch(new RegExp(`3\\. ${name} build\\s+compile your contracts`));
+    expect(helpInformation).toContain(`${name} deploy --network testnet --source <identity>`);
+    expect(helpInformation).toContain(`Run \`${name} <command> --help\` for a command's options.`);
   });
 
   describe("subcommand help", () => {

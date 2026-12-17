@@ -98,6 +98,7 @@ export async function assertZkVerifierDeployAllowed(options: {
 export function assertEmbedVkInvokeSupported(options: {
   embedVk: boolean;
   verifierSrcDir?: string;
+  verifierContract?: string;
 }): void {
   if (!options.embedVk) {
     return;
@@ -107,6 +108,7 @@ export function assertEmbedVkInvokeSupported(options: {
     ? path.join(options.verifierSrcDir, "vk.rs")
     : embeddedVkSourcePath();
 
+  const verifier = options.verifierContract ?? "verifier";
   let source: string | undefined;
   try {
     source = readFileSync(vkPath, "utf8");
@@ -116,15 +118,15 @@ export function assertEmbedVkInvokeSupported(options: {
 
   if (source === undefined) {
     throw new CaatingaError(
-      "`ctg zk invoke --embed-vk` requires contracts/verifier/src/vk.rs, which was not found.",
+      `\`ctg zk invoke --embed-vk\` requires "${vkPath}", which was not found.`,
       CaatingaErrorCode.ZK_EMBED_VK_UNSUPPORTED,
-      "Run `ctg zk build <circuit> --embed-vk` to generate vk.rs, then `ctg build verifier` and `ctg deploy verifier` before invoking with --embed-vk."
+      `Run \`ctg zk build <circuit> --embed-vk\` to generate vk.rs, then \`ctg build ${verifier}\` and \`ctg deploy ${verifier}\` before invoking with --embed-vk.`
     );
   }
 
   if (isPlaceholderEmbeddedVk(source)) {
     throw new CaatingaError(
-      "`ctg zk invoke --embed-vk` cannot be used while vk.rs is still the scaffold placeholder.",
+      `\`ctg zk invoke --embed-vk\` cannot be used while "${vkPath}" is still the scaffold placeholder.`,
       CaatingaErrorCode.ZK_EMBED_VK_UNSUPPORTED,
       "Run `ctg zk build <circuit> --embed-vk` to regenerate vk.rs, then rebuild and redeploy the verifier."
     );
