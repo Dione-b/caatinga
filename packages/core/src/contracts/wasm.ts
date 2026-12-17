@@ -249,6 +249,7 @@ export function buildStampPath(wasmPath: string): string {
   return `${wasmPath}.caatinga-build.json`;
 }
 
+/** Best-effort: the build already succeeded, so a stamp that cannot be written must not fail it. */
 export async function writeBuildStamp(input: {
   wasmPath: string;
   buildFeatures: string[];
@@ -257,7 +258,11 @@ export async function writeBuildStamp(input: {
     wasmHash: await hashWasm(input.wasmPath),
     buildFeatures: input.buildFeatures,
   };
-  await writeFile(buildStampPath(input.wasmPath), `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
+  try {
+    await writeFile(buildStampPath(input.wasmPath), `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
+  } catch {
+    // Without a stamp, deploy only loses the buildFeatures comparison.
+  }
 }
 
 /**
@@ -270,14 +275,14 @@ export async function findBuildFeaturesMismatch(input: {
   wasmHash: string;
   buildFeatures: string[];
 }): Promise<string[] | undefined> {
-  let stamp: BuildStamp;
+  let stamp: Partial<BuildStamp> | null;
   try {
-    stamp = JSON.parse(await readFile(buildStampPath(input.wasmPath), "utf8")) as BuildStamp;
+    stamp = JSON.parse(await readFile(buildStampPath(input.wasmPath), "utf8")) as typeof stamp;
   } catch {
     return undefined;
   }
 
-  if (stamp.wasmHash !== input.wasmHash || !Array.isArray(stamp.buildFeatures)) {
+  if (stamp?.wasmHash !== input.wasmHash || !Array.isArray(stamp.buildFeatures)) {
     return undefined;
   }
 
