@@ -3,6 +3,7 @@ import path from "node:path";
 import { embeddedVkSourcePath } from "../artifacts/zk-paths.js";
 import { readJsonFile } from "../artifacts/files.js";
 import { ZkError } from "../errors/ZkError.js";
+import { assertInvokeInputs } from "../artifacts/step-artifacts.js";
 import type { SnarkjsProof } from "../serialization/serialize-proof.js";
 import type { SnarkjsVk } from "../serialization/serialize-vk.js";
 import {
@@ -36,6 +37,16 @@ export async function invokeVerifier(
   options: InvokeVerifierOptions
 ): Promise<InvokeVerifierResult> {
   const cwd = options.cwd ?? process.cwd();
+  const proofPath = path.resolve(cwd, options.proofPath);
+  await assertInvokeInputs({
+    // ZK artifacts live in `.artifacts/zk/<circuit>/`, so the proof's directory names the circuit.
+    circuitName: path.basename(path.dirname(proofPath)),
+    proofPath,
+    publicSignalsPath: path.resolve(cwd, options.publicSignalsPath),
+    verificationKeyPath: path.resolve(cwd, options.vkPath),
+    embedVk: options.embedVk,
+    cwd,
+  });
   const config = options.config ?? (await loadConfig({ cwd }));
   const proof = await readJsonFile<SnarkjsProof>(path.resolve(cwd, options.proofPath));
   const publicSignals = await readJsonFile<string[]>(path.resolve(cwd, options.publicSignalsPath));

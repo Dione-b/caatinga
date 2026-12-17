@@ -2,6 +2,8 @@ import path from "node:path";
 import { type Command } from "commander";
 import {
   assertProtocolForZk,
+  CaatingaError,
+  CaatingaErrorCode,
   formatNetworkOrigin,
   loadConfig,
   resolveNetwork,
@@ -56,7 +58,11 @@ export function registerZkInvokeCommand(program: Command): void {
             });
           }
           if (!circuit.verifierContract) {
-            throw new Error(`Verifier contract not configured for circuit "${name}"`);
+            throw new CaatingaError(
+              `Verifier contract not configured for circuit "${name}"`,
+              CaatingaErrorCode.INVALID_CONFIG,
+              `Set zk.circuits.${name}.verifierContract in caatinga.config.ts to the verifier's contract name.`
+            );
           }
 
           const network = resolveNetwork(config, options.network);
