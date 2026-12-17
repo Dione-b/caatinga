@@ -31,7 +31,11 @@ export function embeddedVkTrapLines(error: unknown): string[] {
   const trapLines = text
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => VM_TRAP_MARKERS.some((marker) => line.includes(marker)));
+    // `Cause:` in the message is a copy of a line that is also in the output.
+    .filter(
+      (line) =>
+        !line.startsWith("Cause: ") && VM_TRAP_MARKERS.some((marker) => line.includes(marker))
+    );
   return [...new Set(trapLines)];
 }
 

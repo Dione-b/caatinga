@@ -53,7 +53,8 @@ export function toZkInputError(error: unknown, inputPath: string): unknown {
       const sourceLine = combined
         .split("\n")
         .map((line) => line.trim())
-        .find((line) => pattern.test(line));
+        // `Cause:` in the message is a copy of a line that is also in the output.
+        .find((line) => !line.startsWith("Cause: ") && pattern.test(line));
       const message = stripAnsi(sourceLine ?? match[0]);
 
       return new ZkError(

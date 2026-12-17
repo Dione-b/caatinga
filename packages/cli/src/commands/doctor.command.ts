@@ -157,7 +157,7 @@ async function reportPostDeployAdvisories(
   logger.info("");
   logger.info("Post-deploy args (advisory):");
   for (const line of lines) {
-    logger.check("fail", `${line.contract}.${line.method} arg "${line.arg}" = "${line.value}"`);
+    logger.check("warn", `${line.contract}.${line.method} arg "${line.arg}" = "${line.value}"`);
     if (line.fix) logger.info(`  ${line.fix}`);
   }
 }

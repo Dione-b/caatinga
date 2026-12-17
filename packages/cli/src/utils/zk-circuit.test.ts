@@ -36,6 +36,12 @@ describe("resolveZkCircuit", () => {
     expect(target.artifacts.publicSignals).toBe(".artifacts/zk/main/public.json");
   });
 
+  it("should_report_no_circuits_when_a_name_is_given_to_a_config_without_any", () => {
+    expect(() => resolveZkCircuit(configWith({}), "main")).toThrow(
+      "No ZK circuits configured in caatinga.config.ts"
+    );
+  });
+
   it("should_resolve_a_named_circuit", () => {
     const target = resolveZkCircuit(
       configWith({ main: { path: "./circuits" }, other: { path: "./other" } }),

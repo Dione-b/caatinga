@@ -19,7 +19,8 @@ type ZkCircuitTarget = {
 export function resolveZkCircuit(config: CaatingaConfig, circuitName?: string): ZkCircuitTarget {
   const circuits = config.zk?.circuits ?? {};
   const name = circuitName ?? Object.keys(circuits)[0];
-  if (name === undefined) {
+  // Also covers a circuit name given to a project that has none configured.
+  if (name === undefined || Object.keys(circuits).length === 0) {
     throw new CaatingaError(
       "No ZK circuits configured in caatinga.config.ts",
       CaatingaErrorCode.INVALID_CONFIG,

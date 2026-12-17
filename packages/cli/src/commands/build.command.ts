@@ -1,4 +1,5 @@
 import { existsSync } from "node:fs";
+import path from "node:path";
 import { Command } from "commander";
 import {
   buildContract,
@@ -8,6 +9,7 @@ import {
   loadConfig,
   type CaatingaConfig,
 } from "@caatinga/core";
+import { CURRENT_RUST_WASM_TARGET } from "@caatinga/core/runtime/requirements";
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { npxCli } from "../utils/cli-name.js";
@@ -64,9 +66,23 @@ export function registerBuildCommand(program: Command): void {
  */
 function firstBuildNote(config: CaatingaConfig, contractName?: string): string {
   const names = contractName ? [contractName] : Object.keys(config.contracts);
-  const wasmPaths = names.map((name) => config.contracts[name]?.wasm).filter(Boolean);
-  const firstBuild = wasmPaths.length > 0 && wasmPaths.some((wasm) => !existsSync(wasm as string));
+  const firstBuild = names.some((name) => {
+    const contract = config.contracts[name];
+    return contract !== undefined && !hasBuiltWasm(contract);
+  });
   return firstBuild ? "… first build compiles dependencies and can take a few minutes" : "…";
+}
+
+/** Looks where Cargo writes the WASM too, since `wasm` can point to an outdated target path. */
+function hasBuiltWasm(contract: CaatingaConfig["contracts"][string]): boolean {
+  const targetDir = process.env.CARGO_TARGET_DIR ?? path.join(contract.path, "target");
+  const cargoOutput = path.join(
+    targetDir,
+    CURRENT_RUST_WASM_TARGET,
+    "release",
+    path.basename(contract.wasm)
+  );
+  return existsSync(contract.wasm) || existsSync(cargoOutput);
 }
 
 async function warnIfDefaultNetworkNeedsDeploy(config: CaatingaConfig): Promise<void> {
