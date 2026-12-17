@@ -1,3 +1,6 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
@@ -125,6 +128,25 @@ describe("build command", () => {
       expect(lines[1]).toMatch(/^✔ Contract built: counter \(\d+\.\ds\)$/);
     } finally {
       logSpy.mockRestore();
+    }
+  });
+
+  it("does not call it a first build when the WASM is in CARGO_TARGET_DIR", async () => {
+    const targetDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-build-target-"));
+    const release = path.join(targetDir, "wasm32v1-none", "release");
+    await mkdir(release, { recursive: true });
+    await writeFile(path.join(release, path.basename(config.contracts.counter.wasm)), "");
+    vi.stubEnv("CARGO_TARGET_DIR", targetDir);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createBuildProgram().parseAsync(["node", "caatinga", "build", "counter"]);
+
+      expect(stripVTControlCharacters(String(logSpy.mock.calls[0][0]))).toBe("› Building counter…");
+    } finally {
+      logSpy.mockRestore();
+      vi.unstubAllEnvs();
+      await rm(targetDir, { recursive: true, force: true });
     }
   });
 

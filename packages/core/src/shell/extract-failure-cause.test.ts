@@ -28,16 +28,39 @@ describe("extractFailureCause", () => {
     );
   });
 
-  it("should_recognize_cargo_error_codes", () => {
+  it("should_prefer_the_compile_error_over_the_summary_lines_after_it", () => {
     const output = [
       "   Compiling counter v0.1.0",
       "error[E0425]: cannot find value `cnt` in this scope",
       "  --> src/lib.rs:12:9",
       "error: could not compile `counter` (lib) due to 1 previous error",
+      "❌ error: exit status exit status: 101",
+    ].join("\n");
+
+    expect(extractFailureCause(output)).toBe("error[E0425]: cannot find value `cnt` in this scope");
+  });
+
+  it("should_use_a_summary_line_when_it_is_the_only_error", () => {
+    expect(extractFailureCause("❌ error: exit status exit status: 101")).toBe(
+      "error: exit status exit status: 101"
+    );
+  });
+
+  it("should_pick_the_snarkjs_error_instead_of_its_stack_trace", () => {
+    const output = [
+      "[ERROR] snarkJS: Error: ENOENT: no such file or directory, open 'main.wasm'",
+      "    at async Object.open (node:internal/fs/promises:1467:25)",
+      "    at async file:///app/node_modules/snarkjs/build/cli.cjs:12:3",
     ].join("\n");
 
     expect(extractFailureCause(output)).toBe(
-      "error: could not compile `counter` (lib) due to 1 previous error"
+      "snarkJS: Error: ENOENT: no such file or directory, open 'main.wasm'"
+    );
+  });
+
+  it("should_skip_stack_frames_when_no_line_is_marked_as_an_error", () => {
+    expect(extractFailureCause("TypeError: boom\n    at run (/app/cli.js:1:2)")).toBe(
+      "TypeError: boom"
     );
   });
 
