@@ -274,7 +274,41 @@ describe("zk build command", () => {
       const output = warnSpy.mock.calls.map((call) => String(call[0])).join("\n");
       expect(output).toContain("crates/second/src/vk.rs");
       expect(output).toContain("ctg upgrade renamed_verifier");
+      expect(output).not.toContain("shared with");
       expect(output).toContain("verify_proof_embedded");
+    } finally {
+      warnSpy.mockRestore();
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("warns when another circuit embeds its key in the same crate", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "caatinga-embed-vk-shared-"));
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      await mkdir(path.join(root, "src"));
+      loadConfigMock.mockResolvedValue({
+        ...baseConfig,
+        contracts: {
+          verifier: { ...baseConfig.contracts.verifier, path: root },
+          alias: { ...baseConfig.contracts.verifier, path: `${root}/` },
+        },
+        zk: {
+          circuits: {
+            ...baseConfig.zk.circuits,
+            other: { ...baseConfig.zk.circuits.main, verifierContract: "alias" },
+            unlinked: { ...baseConfig.zk.circuits.main, verifierContract: undefined },
+          },
+        },
+      });
+      const program = new Command();
+      program.exitOverride();
+      registerZkBuildCommand(program);
+      await program.parseAsync(["node", "caatinga", "zk", "build", "main", "--embed-vk"]);
+
+      const output = warnSpy.mock.calls.map((call) => String(call[0])).join("\n");
+      expect(output).toContain("shared with: other.");
+      expect(buildCircuitMock).toHaveBeenCalled();
     } finally {
       warnSpy.mockRestore();
       await rm(root, { recursive: true, force: true });

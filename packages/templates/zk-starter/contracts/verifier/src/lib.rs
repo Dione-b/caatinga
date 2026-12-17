@@ -18,7 +18,9 @@ const FR_MODULUS_BE: [u8; 32] = [
 #[derive(Copy, Clone, Debug, Eq, PartialEq, PartialOrd, Ord)]
 #[repr(u32)]
 pub enum Groth16Error {
+    /// The verification key does not match the number of public signals.
     MalformedVerifyingKey = 0,
+    /// The contract has no admin, so it cannot be upgraded.
     AdminNotSet = 1,
     /// A public signal is `>= r`, so it is not the canonical encoding of a
     /// field element.
