@@ -113,7 +113,7 @@ curl -s -o /dev/null -w "%{http_code}" https://soroban-testnet.stellar.org
 
 **Symptom:** Deploy exits non-zero after Stellar CLI runs.
 
-**Fix:** Re-run the printed `stellar contract deploy` command for full output. Check funded identity:
+**Fix:** Re-run the printed `stellar contract deploy` command for full output. The command in `Command failed: ...` is shell-quoted (for example `--network-passphrase 'Test SDF Network ; September 2015'`), so it can be pasted into a terminal as it is. Check funded identity:
 
 ```bash
 stellar keys address alice

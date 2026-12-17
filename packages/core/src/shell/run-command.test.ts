@@ -88,3 +88,44 @@ describe("runCommand timeout", () => {
     });
   });
 });
+
+describe("runCommand failure message", () => {
+  beforeEach(() => {
+    execaMock.mockReset();
+  });
+
+  const args = [
+    "contract",
+    "invoke",
+    "--network-passphrase",
+    "Test SDF Network ; September 2015",
+    "--",
+    "increment",
+  ];
+  const pasteable =
+    "stellar contract invoke --network-passphrase 'Test SDF Network ; September 2015' -- increment";
+
+  it("should_print_a_failed_command_that_can_be_pasted_into_a_shell", async () => {
+    execaMock.mockRejectedValueOnce({ all: "boom", exitCode: 1 });
+
+    await expect(
+      runCommand("stellar", args, { skipStellarVersionCheck: true })
+    ).rejects.toMatchObject({ message: `Command failed: ${pasteable}` });
+  });
+
+  it("should_quote_the_command_in_the_timeout_message_too", async () => {
+    execaMock.mockRejectedValueOnce({ timedOut: true, all: "" });
+
+    await expect(
+      runCommand("stellar", args, { skipStellarVersionCheck: true, timeout: 1000 })
+    ).rejects.toMatchObject({ message: `Command timed out: ${pasteable}` });
+  });
+
+  it("should_still_pass_the_raw_argument_array_to_the_subprocess", async () => {
+    execaMock.mockResolvedValueOnce({ stdout: "ok", stderr: "", all: "ok" } as never);
+
+    await runCommand("stellar", args, { skipStellarVersionCheck: true });
+
+    expect(execaMock).toHaveBeenCalledWith("stellar", args, expect.anything());
+  });
+});
