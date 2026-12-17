@@ -171,7 +171,7 @@ CAATINGA_SOURCE=my-mainnet-key ctg smoke --network mainnet
 
 ## 12. `CAATINGA_RUST_TARGET_NOT_FOUND`
 
-**Symptom:** Build fails mentioning `wasm32v1-none`.
+**Symptom:** Build fails and the tool output says the `wasm32v1-none` target is not installed (for example ``the `wasm32v1-none` target may not be installed``).
 
 **Fix:**
 
@@ -179,6 +179,8 @@ CAATINGA_SOURCE=my-mainnet-key ctg smoke --network mainnet
 rustup target add wasm32v1-none
 ctg build counter
 ```
+
+If `rustup target list --installed` already lists `wasm32v1-none` (or `ctg doctor` shows `✓ wasm32v1-none target installed`), the failure is something else: a compile error in the contract is reported as `CAATINGA_BUILD_FAILED`, with the compiler output in the hint.
 
 ---
 

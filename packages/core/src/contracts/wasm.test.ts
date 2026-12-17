@@ -198,4 +198,43 @@ describe("isMissingRustWasmTargetError", () => {
       false
     );
   });
+
+  // Real `stellar contract build` output (Stellar CLI 30.0.1, rustc 1.100.0) for a
+  // one-letter typo in the counter template. Stellar CLI echoes the cargo command,
+  // so the target name is always present; "not found" comes from the compile error.
+  it("should_return_false_for_an_ordinary_compile_error_with_the_target_installed", () => {
+    const output = [
+      `ℹ️  STELLAR_CLI_VERSION=30.0.1 cargo rustc --manifest-path=Cargo.toml --crate-type=cdylib --target=${CURRENT_RUST_WASM_TARGET} --release`,
+      "error[E0425]: cannot find value `cont` in this scope",
+      "  --> src/lib.rs:35:9",
+      "   |",
+      "35 |         cont",
+      "   |         ^^^^ not found in this scope",
+      "",
+      "error: could not compile `counter` (lib) due to 1 previous error",
+      "❌ error: exit status exit status: 101",
+    ].join("\n");
+
+    expect(
+      isMissingRustWasmTargetError(
+        buildFailure({ message: "Command failed: stellar contract build", hint: output })
+      )
+    ).toBe(false);
+  });
+
+  it("should_detect_the_rustc_missing_target_note_inside_multi_line_output", () => {
+    const output = [
+      `ℹ️  cargo rustc --manifest-path=Cargo.toml --crate-type=cdylib --target=${CURRENT_RUST_WASM_TARGET} --release`,
+      "error[E0463]: can't find crate for `core`",
+      "  |",
+      `  = note: the \`${CURRENT_RUST_WASM_TARGET}\` target may not be installed`,
+      `  = help: consider downloading the target with \`rustup target add ${CURRENT_RUST_WASM_TARGET}\``,
+    ].join("\n");
+
+    expect(
+      isMissingRustWasmTargetError(
+        buildFailure({ message: "Command failed: stellar contract build", hint: output })
+      )
+    ).toBe(true);
+  });
 });

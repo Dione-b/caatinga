@@ -27,6 +27,12 @@ const MISSING_WASM_TARGET_HINT_SUBSTRINGS = [
  * Heuristic: does this build failure mean the Rust wasm target is missing?
  * Matched against the merged message/hint/cause text, so it stays a single
  * definition shared by the single-contract and workspace build paths.
+ *
+ * The target name and the missing-target wording must be on the same line.
+ * Stellar CLI echoes the cargo command (`--target=wasm32v1-none`) on every
+ * build, so the name alone is always in the output; matching the wording
+ * anywhere else turned an ordinary compile error such as
+ * `cannot find value ... not found in this scope` into a missing-target error.
  */
 export function isMissingRustWasmTargetError(error: unknown): boolean {
   if (!(error instanceof CaatingaError)) {
@@ -38,13 +44,13 @@ export function isMissingRustWasmTargetError(error: unknown): boolean {
     error.hint ?? "",
     error.cause === undefined ? "" : String(error.cause),
   ];
-  const haystack = parts.join("\n").toLowerCase();
+  const lines = parts.join("\n").toLowerCase().split(/\r?\n/);
 
-  if (!haystack.includes(CURRENT_RUST_WASM_TARGET)) {
-    return false;
-  }
-
-  return MISSING_WASM_TARGET_HINT_SUBSTRINGS.some((needle) => haystack.includes(needle));
+  return lines.some(
+    (line) =>
+      line.includes(CURRENT_RUST_WASM_TARGET) &&
+      MISSING_WASM_TARGET_HINT_SUBSTRINGS.some((needle) => line.includes(needle))
+  );
 }
 
 export type ResolveWasmArtifactPathOptions = {
