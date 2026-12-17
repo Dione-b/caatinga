@@ -17,10 +17,11 @@ export function printDiagnostic(diagnostic: Diagnostic): void {
   const suffix =
     warnings.length > 0 ? ` (${warnings.length} warning${warnings.length === 1 ? "" : "s"})` : "";
 
-  logger.info(`${diagnostic.ok ? "✓" : "✗"} ${diagnostic.label}${suffix}`);
+  const status = !diagnostic.ok ? "fail" : warnings.length > 0 ? "warn" : "pass";
+  logger.check(status, `${diagnostic.label}${suffix}`);
 
   for (const warning of warnings) {
-    logger.info(`  ! ${warning.code}: ${warning.message}`);
+    logger.check("warn", `  ${warning.code}: ${warning.message}`);
   }
 }
 

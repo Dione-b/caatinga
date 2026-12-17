@@ -30,11 +30,11 @@ type DoctorOptions = {
 
 function printDeployCoverageLine(line: DeployCoverageLine): void {
   if (line.ok) {
-    logger.info(`✓ ${line.name} — ${line.contractId}`);
+    logger.check("pass", `${line.name} — ${line.contractId}`);
     return;
   }
 
-  logger.info(`✗ ${line.name}`);
+  logger.check("fail", `${line.name}`);
   if (line.fix) logger.info(`  ${line.fix}`);
 }
 
@@ -59,11 +59,14 @@ export async function reportDeployCoverage(networkName: string): Promise<void> {
 
 function printBindingCoverageLine(line: BindingCoverageLine): void {
   if (line.status === "fresh") {
-    logger.info(`✓ ${line.name} — bindings fresh`);
+    logger.check("pass", `${line.name} — bindings fresh`);
     return;
   }
 
-  logger.info(`✗ ${line.name} — bindings ${line.status}${line.reason ? ` (${line.reason})` : ""}`);
+  logger.check(
+    "fail",
+    `${line.name} — bindings ${line.status}${line.reason ? ` (${line.reason})` : ""}`
+  );
   // The fix can be a multi-line config snippet, so indent every line, not just the first.
   if (line.fix) {
     for (const fixLine of line.fix.split("\n")) {
@@ -123,13 +126,14 @@ async function reportEnvDrift(networkName: string, strictEnv: boolean): Promise<
   logger.info("");
   logger.info(`Env sync (${networkName}) — ${report.envFile}:`);
   if (report.inSync) {
-    logger.info("✓ env file matches artifacts");
+    logger.check("pass", "env file matches artifacts");
     return false;
   }
 
   for (const line of lines) {
-    logger.info(
-      `✗ ${line.envKey}: env=${line.envValue ?? "(missing)"} expected=${line.expectedValue}`
+    logger.check(
+      "fail",
+      `${line.envKey}: env=${line.envValue ?? "(missing)"} expected=${line.expectedValue}`
     );
     logger.info(`  ${line.fix}`);
   }
@@ -153,7 +157,7 @@ async function reportPostDeployAdvisories(
   logger.info("");
   logger.info("Post-deploy args (advisory):");
   for (const line of lines) {
-    logger.info(`✗ ${line.contract}.${line.method} arg "${line.arg}" = "${line.value}"`);
+    logger.check("fail", `${line.contract}.${line.method} arg "${line.arg}" = "${line.value}"`);
     if (line.fix) logger.info(`  ${line.fix}`);
   }
 }
@@ -167,8 +171,9 @@ async function reportWasmDrift(networkName: string): Promise<void> {
   logger.info("");
   logger.info(`WASM drift (${networkName}):`);
   for (const line of lines) {
-    logger.info(
-      `✗ ${line.contract} — local ${line.localWasmHash?.slice(0, 8) ?? "?"} vs artifact ${line.artifactWasmHash?.slice(0, 8) ?? "?"}`
+    logger.check(
+      "fail",
+      `${line.contract} — local ${line.localWasmHash?.slice(0, 8) ?? "?"} vs artifact ${line.artifactWasmHash?.slice(0, 8) ?? "?"}`
     );
     if (line.fix) logger.info(`  ${line.fix}`);
   }
@@ -324,7 +329,8 @@ export function registerDoctorCommand(program: Command): void {
         }
 
         logger.info("");
-        logger.info(`Status: ${blocked ? "blocked" : "ready"}`);
+        // Stays on stdout (check, not error) so scripts reading it see the same stream.
+        logger.check(blocked ? "fail" : "pass", `Status: ${blocked ? "blocked" : "ready"}`);
         logger.info("Production checklist: docs/production-readiness.md");
         logger.info(`Known networks: ${Object.keys(WELL_KNOWN_NETWORKS).join(", ")}`);
 

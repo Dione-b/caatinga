@@ -43,4 +43,19 @@ describe("logger", () => {
     logger.muted("skipping check");
     expect(logSpy).toHaveBeenCalledWith(`${chalk.gray("›")} ${chalk.gray("skipping check")}`);
   });
+  it("should log a passing check with a green check mark and no info icon", () => {
+    logger.check("pass", "Node.js 22");
+    expect(logSpy).toHaveBeenCalledWith(`${chalk.green("✓")} Node.js 22`);
+  });
+
+  it("should log a warning check with a yellow exclamation mark", () => {
+    logger.check("warn", "Stellar CLI 30.0.1 (1 warning)");
+    expect(logSpy).toHaveBeenCalledWith(`${chalk.yellow("!")} Stellar CLI 30.0.1 (1 warning)`);
+  });
+
+  it("should log a failing check in red on stdout", () => {
+    logger.check("fail", "network testnet found");
+    expect(logSpy).toHaveBeenCalledWith(`${chalk.red("✗")} ${chalk.red("network testnet found")}`);
+    expect(errorSpy).not.toHaveBeenCalled();
+  });
 });
