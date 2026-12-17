@@ -1,5 +1,40 @@
 ## Breaking changes policy
 
+## 3.17.0
+
+### Minor Changes
+
+- a674a23: `ctg zk verify-ceremony --no-stamp` runs the same offline checks without writing `verifiedAt` to `ceremony.json`, so verifying in CI or in a fresh clone leaves the working tree clean. `verifyCeremony()` takes the matching `stamp: false` option; the default still records `verifiedAt`.
+
+### Patch Changes
+
+- b62d393: When a Stellar CLI or other subprocess call fails, the error message now names the real cause: `Command failed: <command>` is followed by a `Cause:` line taken from the captured output (the last error line that is not just a summary such as `could not compile`, or the last meaningful line, with ANSI colors and stack frames stripped). The hint still carries the full output, so retry and recovery checks see the same text, and the cause survives callers that replace the hint with next steps (for example `ctg invoke` and `ctg upgrade`). `printError` shows the cause on its own line and indents every line of a multi-line hint. Error codes are unchanged.
+- 085a9e0: Warn before deploy when the WASM was built with different `buildFeatures` than the config now sets. `ctg build` records the flags in a `<wasm>.caatinga-build.json` sidecar next to the WASM.
+- 1aa9da0: `ctg doctor` prints its checks as a colored checklist: green `✓` for a passing check, yellow `!` for a check that passed with advisory warnings (and for each warning under it), red `✗` for a failing one, yellow `!` for advisory post-deploy argument rows, without the blue `ℹ` prefix every row had before. The final `Status: ready` / `Status: blocked` line gets the same marker and stays on stdout. Text, exit codes and streams are otherwise unchanged.
+- f15c57d: Document every contract error variant in the `react-vite-counter` and `zk-starter` templates and the ZK verifier scaffold, so generated bindings report a readable message for each error.
+- 344ed6e: `ctg --help` is easier to scan for a first-time user: bold section headings, yellow domain names, cyan command names, and a numbered Quick start (`init` → `doctor` → `build` → `deploy`) at the end. `ctg build` now prints what it is building before Cargo starts (`› Building counter…`, numbered when building several contracts), says when a first build can take a few minutes, and ends each success line with the time taken (`✔ Contract built: counter (12.3s)`). Command names, exit codes and streams are unchanged.
+- 13c3d6b: Guide existing projects through in-place recovery of a missing artifacts manifest. Preserve repair and upgrade guidance for existing manifests and report configuration errors before suggesting how to create a new manifest.
+- 1fb62c9: Route embedded verification keys and invoke diagnostics to the verifier crate configured for each circuit. `ctg zk build --embed-vk` now requires `zk.circuits.<circuit>.verifierContract` to name a configured contract: a circuit without it used to fall back to `contracts/verifier` and now fails with `CAATINGA_INVALID_CONFIG` before compiling. The build also warns when another circuit uses the same verifier crate, since a crate holds one embedded key.
+- 2ba4ad1: Running the ZK steps out of order now names the step to run instead of failing with `ENOENT` or a snarkjs stack trace under `CAATINGA_UNEXPECTED_ERROR`. `ctg zk prove` checks `input.json`, `main.wasm`, `circuit_final.zkey` and `verification_key.json` before snarkjs runs (so a missing key can no longer leave a new proof next to a stale `prove.json`), and `invokeVerifier` (`ctg zk invoke`) checks `proof.json`, `public.json` and, without `--embed-vk`, `verification_key.json` before calling the verifier. Missing files fail with `CAATINGA_ARTIFACT_NOT_FOUND` and a hint such as ``Run `ctg zk build main`, then `ctg zk prove main` first.``. An unknown circuit, no configured circuits, or a circuit without `verifierContract` now fail with `CAATINGA_INVALID_CONFIG` and a hint. No exports or option types change.
+- Updated dependencies [b62d393]
+- Updated dependencies [5f135d4]
+- Updated dependencies [085a9e0]
+- Updated dependencies [c99ec16]
+- Updated dependencies [f15c57d]
+- Updated dependencies [13c3d6b]
+- Updated dependencies [19c8372]
+- Updated dependencies [c325db6]
+- Updated dependencies [dc58933]
+- Updated dependencies [1fb62c9]
+- Updated dependencies [b4d81fd]
+- Updated dependencies [d7fb29b]
+- Updated dependencies [5e8b71e]
+- Updated dependencies [a674a23]
+- Updated dependencies [2ba4ad1]
+- Updated dependencies [7a846dc]
+  - @caatinga/core@3.17.0
+  - @caatinga/zk@3.17.0
+
 ## 3.16.0
 
 ### Minor Changes

@@ -1,5 +1,28 @@
 ## Breaking changes policy
 
+## 3.17.0
+
+### Minor Changes
+
+- 19c8372: Add `listLineageContractIds(artifact)`, which returns the distinct contract IDs a contract has used (current first, then `history[]` newest to oldest), and document that an in-place upgrade repeats the current `contractId` in `history[]`.
+
+### Patch Changes
+
+- b62d393: When a Stellar CLI or other subprocess call fails, the error message now names the real cause: `Command failed: <command>` is followed by a `Cause:` line taken from the captured output (the last error line that is not just a summary such as `could not compile`, or the last meaningful line, with ANSI colors and stack frames stripped). The hint still carries the full output, so retry and recovery checks see the same text, and the cause survives callers that replace the hint with next steps (for example `ctg invoke` and `ctg upgrade`). `printError` shows the cause on its own line and indents every line of a multi-line hint. Error codes are unchanged.
+- 5f135d4: The command printed in `Command failed: ...` and `Command timed out: ...` is now shell-quoted, so it can be pasted into a terminal and re-run as the docs suggest. Before, arguments with spaces or shell metacharacters were printed bare: the testnet passphrase `Test SDF Network ; September 2015` split into several arguments and the `;` ended the command. Display only; the subprocess still receives the same argument array, and error codes are unchanged.
+- 085a9e0: Warn before deploy when the WASM was built with different `buildFeatures` than the config now sets. `ctg build` records the flags in a `<wasm>.caatinga-build.json` sidecar next to the WASM.
+- c99ec16: `ctg doctor` now reads the `soroban-sdk` version a contract inherits from its Cargo workspace (`soroban-sdk = { workspace = true }` or `soroban-sdk.workspace = true`), from the nearest `[workspace.dependencies]`, instead of reporting it as not found. It also reads a `[dependencies.soroban-sdk]` table.
+- f15c57d: Document every contract error variant in the `react-vite-counter` and `zk-starter` templates and the ZK verifier scaffold, so generated bindings report a readable message for each error.
+- 13c3d6b: Guide existing projects through in-place recovery of a missing artifacts manifest. Preserve repair and upgrade guidance for existing manifests and report configuration errors before suggesting how to create a new manifest.
+- c325db6: Report which fields make an artifacts manifest invalid and link to the recovery runbook when a stored contract ID or WASM hash is malformed.
+- dc58933: `ctg rollback` now keeps the contract it rolls back from in the artifact history, with `reason: "rollback"`. Before, `restoreArtifactFromHistory` built that entry by hand but `updateArtifact` discarded it, so the address that was live disappeared from `caatinga.artifacts.json`. When the history lists the target ID more than once, for example after an in-place upgrade, rollback now restores its last WASM hash instead of the first.
+- b4d81fd: `ctg build` no longer reports an ordinary compile error as `CAATINGA_RUST_TARGET_NOT_FOUND`. The missing-target check looked for the target name and for wording such as "not found" anywhere in the build output; Stellar CLI echoes the cargo command (`--target=wasm32v1-none`) on every build, so a typo that makes rustc say `not found in this scope` was turned into "Required Rust wasm target is missing" with a `rustup target add` hint, hiding the compiler error. The name and the wording must now be on the same line. Compile errors are reported as `CAATINGA_BUILD_FAILED` with the compiler output in the hint, as documented.
+- d7fb29b: Resolve placeholders inside smoke expectation matchers, including checks inherited from `postDeployRead`.
+- 5e8b71e: `upgradeContractInPlace` now returns the artifacts file path in `artifactPath` when an `ifChanged` upgrade is skipped, matching the non-skipped path, instead of the working directory.
+- 7a846dc: The ZK verifier scaffold (`ctg zk init` and the `zk-starter` template) rejects non-canonical public signals with `NonCanonicalSignal` (code 2). The verifier accepts raw `Vec<U256>` signals in Rust and checks them against the BLS12-381 scalar field order before converting to `Fr`. The on-chain arguments are still `vec<u256>`, so the same bindings and `ctg zk invoke` workflow apply.
+
+  For an existing verifier, apply the full update to `contracts/verifier/src/lib.rs`. Update both entrypoints and the shared `verify_with_vk` helper to receive `Vec<U256>`. Include the field order and new error variant, and convert to `Fr` only after the range check. Preserve any generated `vk.rs`, then rebuild and upgrade the deployed contract in place or redeploy it if it has no upgrade entrypoint.
+
 ## 3.16.0
 
 ### Minor Changes
