@@ -93,10 +93,10 @@ importers:
   packages/cli:
     dependencies:
       '@caatinga/core':
-        specifier: ^3.16.0
+        specifier: ^3.17.0
         version: link:../core
       '@caatinga/zk':
-        specifier: ^3.16.0
+        specifier: ^3.17.0
         version: link:../zk
       chalk:
         specifier: ^5.4.1
@@ -127,7 +127,7 @@ importers:
   packages/client:
     dependencies:
       '@caatinga/core':
-        specifier: ^3.16.0
+        specifier: ^3.17.0
         version: link:../core
       '@stellar/freighter-api':
         specifier: ^4.0.0
@@ -198,7 +198,7 @@ importers:
   packages/zk:
     dependencies:
       '@caatinga/core':
-        specifier: ^3.16.0
+        specifier: ^3.17.0
         version: link:../core
     devDependencies:
       tsup:
