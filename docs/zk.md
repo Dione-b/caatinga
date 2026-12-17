@@ -322,7 +322,9 @@ hashes is rejected the same way, so editing `ceremony.json` cannot lift the main
 3. exports the verification key from the zkey and compares it with
    `verification_key.json`, the key the verifier is actually fed.
 
-Any failure is `CAATINGA_ZK_CEREMONY_TAMPERED`. On success the manifest gains `verifiedAt`.
+Any failure is `CAATINGA_ZK_CEREMONY_TAMPERED`. On success the manifest gains `verifiedAt`;
+`--no-stamp` runs the same checks read-only and leaves `ceremony.json` untouched, which keeps a
+CI job or an auditor's fresh clone free of local changes.
 The checks bind the artifacts to each other and to the circuit; whether the ceremony itself
 was run honestly is still for you to audit from its published transcript.
 

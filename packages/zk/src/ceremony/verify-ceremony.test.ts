@@ -1,11 +1,15 @@
-import { copyFile, mkdir, mkdtemp, rm } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { runCommand } from "@caatinga/core";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ensureSnarkjs } from "../install/lazy-install-zk-tools.js";
-import { MPC_CEREMONY_TYPE, readCeremonyManifest } from "./ceremony-manifest.js";
+import {
+  ceremonyManifestPath,
+  MPC_CEREMONY_TYPE,
+  readCeremonyManifest,
+} from "./ceremony-manifest.js";
 import { importCeremony } from "./import-ceremony.js";
 import { verifyCeremony } from "./verify-ceremony.js";
 
@@ -112,6 +116,18 @@ describe.skipIf(!runRealTools)("verifyCeremony (real snarkjs)", () => {
     expect(result.verificationKeyMatchesZkey).toBe(true);
     const manifest = await readCeremonyManifest(artifactsDir);
     expect(manifest?.type === MPC_CEREMONY_TYPE && manifest.verifiedAt).toMatch(/^\d{4}-/);
+  }, 120_000);
+
+  it("verifies without rewriting ceremony.json when stamp is false", async () => {
+    const { circuitPath, artifactsDir } = await project("no-stamp");
+    await importCeremony({ circuitName: "main", circuitPath, artifactsDir, ceremonyDir: ceremony });
+    const before = await readFile(ceremonyManifestPath(artifactsDir), "utf8");
+
+    const result = await verifyCeremony({ artifactsDir, stamp: false });
+
+    expect(result.zkey).toBe("verified");
+    expect(result.verificationKeyMatchesZkey).toBe(true);
+    expect(await readFile(ceremonyManifestPath(artifactsDir), "utf8")).toBe(before);
   }, 120_000);
 
   it("rejects a verification key that does not belong to the zkey", async () => {

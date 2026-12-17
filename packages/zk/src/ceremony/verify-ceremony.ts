@@ -21,6 +21,12 @@ import {
 export type VerifyCeremonyOptions = {
   artifactsDir: string;
   progress?: ZkInstallProgress;
+  /**
+   * Record the successful check as `verifiedAt` in `ceremony.json` (default
+   * `true`). Pass `false` to verify read-only, e.g. in CI or when auditing a
+   * fresh clone, where rewriting a tracked file is unwanted.
+   */
+  stamp?: boolean;
 };
 
 export type VerifyCeremonyResult = {
@@ -51,7 +57,8 @@ const ZKEY_REJECTED_PATTERN =
  *
  * Throws `ZK_CEREMONY_TAMPERED` when a critical artifact changed, the zkey does
  * not verify, or the verification key does not belong to the zkey. On success
- * it stamps `verifiedAt` in the manifest. Nothing here touches the network.
+ * it stamps `verifiedAt` in the manifest, unless `stamp` is `false`. Nothing
+ * here touches the network.
  */
 export async function verifyCeremony(
   options: VerifyCeremonyOptions
@@ -137,11 +144,13 @@ export async function verifyCeremony(
     );
   }
 
-  const { type: _type, ...rest } = manifest;
-  await writeMpcCeremonyManifest(artifactsDir, {
-    ...rest,
-    verifiedAt: new Date().toISOString(),
-  });
+  if (options.stamp !== false) {
+    const { type: _type, ...rest } = manifest;
+    await writeMpcCeremonyManifest(artifactsDir, {
+      ...rest,
+      verifiedAt: new Date().toISOString(),
+    });
+  }
 
   return { manifest, mismatches, zkey, verificationKeyMatchesZkey };
 }
