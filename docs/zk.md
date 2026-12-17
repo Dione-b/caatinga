@@ -60,7 +60,7 @@ Walkthrough: [ZK project](./tutorials/zk-project.md). Command loop: [Cheatsheet 
 | `ctg zk prove [circuit]`                             | Generate `proof.json` and `public.json` from `input.json`.                                                                                                 |
 | `ctg zk prove [circuit] --debug`                     | Emit intermediate `witness.wtns` for debugging.                                                                                                            |
 | `ctg zk invoke [circuit] --source <id>`              | Serialize snarkjs output and call `verify_proof` on-chain (dynamic VK). `--source` is required; also `-n, --network`, `-y, --yes`, `--allow-dev-ceremony`. |
-| `ctg zk invoke [circuit] --embed-vk`                 | Call `verify_proof_embedded` instead, using the VK baked into the contract. Requires `ctg zk build <circuit> --embed-vk` and `ctg upgrade verifier`.       |
+| `ctg zk invoke [circuit] --embed-vk`                 | Call `verify_proof_embedded` instead, using the VK baked into the contract. Requires `ctg zk build <circuit> --embed-vk` and `ctg upgrade <verifier>`.     |
 
 Artifacts land in `.artifacts/zk/<circuit>/`. `ctg estimate verify <circuit>` reports the
 CPU/memory budget before you deploy.
@@ -214,7 +214,7 @@ directory. The CLI checks the path before compiling.
 
 For several circuits, configure a separate verifier crate for each embedded key. A
 verifier crate has one `src/vk.rs` file, so circuits configured with the same crate share
-that file. Re-run the build after circuit changes. `ctg zk invoke --embed-vk` checks the
+that file and `ctg zk build --embed-vk` warns that it replaces the other key. Re-run the build after circuit changes. `ctg zk invoke --embed-vk` checks the
 same file and reports `CAATINGA_ZK_EMBED_VK_UNSUPPORTED` if it is missing or still the
 scaffold placeholder.
 

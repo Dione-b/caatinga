@@ -18,7 +18,11 @@ import {
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { createZkInstallProgress } from "../utils/zk-install-progress.js";
-import { resolveEmbeddedVerifier, resolveZkCircuit } from "../utils/zk-circuit.js";
+import {
+  circuitsSharingVerifierCrate,
+  resolveEmbeddedVerifier,
+  resolveZkCircuit,
+} from "../utils/zk-circuit.js";
 import { assertZkBuildNetworkAllowed } from "../utils/zk-guardrails.js";
 import { getOrCreateZkCommand } from "./zk.command.js";
 
@@ -76,6 +80,12 @@ export function registerZkBuildCommand(program: Command): void {
             logger.warn(
               `\`--embed-vk\` writes ${path.relative(process.cwd(), vkPath)} for the \`verify_proof_embedded\` entrypoint.`
             );
+            const sharing = circuitsSharingVerifierCrate(config, name, verifier.path);
+            if (sharing.length > 0) {
+              logger.warn(
+                `This verifier crate is shared with: ${sharing.join(", ")}. It holds one embedded key, so this build replaces any key embedded for them. Give each circuit its own verifier crate to embed several keys.`
+              );
+            }
             logger.warn(
               `The key is compiled into the contract: run \`ctg build ${verifier.name}\` and \`ctg upgrade ${verifier.name} --source <admin>\` (same contractId) before \`ctg zk invoke ${name} --embed-vk\`. A verifier deployed without an upgrade entrypoint needs one \`ctg deploy ${verifier.name} --upgrade\` (new contractId) instead.`
             );

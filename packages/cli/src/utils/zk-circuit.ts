@@ -1,3 +1,4 @@
+import path from "node:path";
 import { CaatingaError, CaatingaErrorCode, type CaatingaConfig } from "@caatinga/core";
 import { zkArtifactPaths, zkArtifactsDir, type ZkArtifactPaths } from "@caatinga/zk";
 
@@ -44,4 +45,20 @@ export function resolveEmbeddedVerifier(config: CaatingaConfig, target: ZkCircui
   }
 
   return { name, path: config.contracts[name].path };
+}
+
+/** Other circuits whose verifier lives in the same crate, and so share its single `vk.rs`. */
+export function circuitsSharingVerifierCrate(
+  config: CaatingaConfig,
+  circuitName: string,
+  verifierPath: string
+): string[] {
+  const crate = path.resolve(verifierPath);
+  return Object.entries(config.zk?.circuits ?? {})
+    .filter(([name, { verifierContract }]) => {
+      if (name === circuitName || !verifierContract) return false;
+      if (!Object.hasOwn(config.contracts, verifierContract)) return false;
+      return path.resolve(config.contracts[verifierContract].path) === crate;
+    })
+    .map(([name]) => name);
 }
