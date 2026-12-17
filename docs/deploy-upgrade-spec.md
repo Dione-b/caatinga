@@ -59,7 +59,7 @@ they call did not change.
 
 - **Definition:** Reverting the active contract registration in the artifacts file to a prior deployment state saved in the history.
 - **Behavior:**
-  - Searches the `history` array of the target contract for a matching `contractId`.
+  - Searches the `history` array of the target contract for a matching `contractId`. When the ID appears more than once (for example after an in-place upgrade), the last entry is used.
   - Restores the matching contract state (contract ID, WASM hash, metadata) to the active contract entry.
   - Appends the superseded active instance to the `history` with reason `"rollback"`.
   - _Note:_ Rollback updates the local artifacts state registry. On-chain state restoration (e.g., re-running an on-chain upgrade to the old WASM hash) is an application concern.

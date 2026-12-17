@@ -117,6 +117,32 @@ describe("readContractSorobanSdkVersions", () => {
     expect(versions[0]?.sorobanSdk).toBe("23.1.0");
   });
 
+  it.each([
+    ["a commented header", `[workspace] # root\n\n[workspace.dependencies] # shared\n`],
+    ["only subtables", `[workspace.dependencies]\n`],
+  ])("should_find_the_workspace_declared_with_%s", async (_label, header) => {
+    await writeWorkspace(
+      `${header}soroban-sdk = "27.0.6"\n`,
+      `[package]\nname = "counter"\n\n[dependencies]\nsoroban-sdk = { workspace = true }\n`
+    );
+
+    const versions = await readContractSorobanSdkVersions(counterConfig(), tmpDir);
+    expect(versions[0]?.sorobanSdk).toBe("27.0.6");
+  });
+
+  it.each([
+    ["its own version", `version = "26.0.0"`, "26.0.0"],
+    ["the workspace version", `workspace = true`, "27.0.6"],
+  ])("should_read_a_dependency_table_with_%s", async (_label, entry, expected) => {
+    await writeWorkspace(
+      `[workspace]\n\n[workspace.dependencies]\nsoroban-sdk = "27.0.6"\n`,
+      `[package]\nname = "counter"\n\n[dependencies.soroban-sdk]\n${entry}\n`
+    );
+
+    const versions = await readContractSorobanSdkVersions(counterConfig(), tmpDir);
+    expect(versions[0]?.sorobanSdk).toBe(expected);
+  });
+
   it("should_leave_version_undefined_when_the_workspace_does_not_declare_soroban_sdk", async () => {
     await writeWorkspace(
       `[workspace]\nmembers = ["contracts/*"]\n\n[workspace.dependencies]\nserde = "1"\n`,

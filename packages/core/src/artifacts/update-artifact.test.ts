@@ -224,4 +224,36 @@ describe("updateArtifact", () => {
       reason: "rollback",
     });
   });
+
+  it("rollback_restores_the_last_wasm_of_a_contract_upgraded_in_place", () => {
+    const contract = (contractId: string, wasmHash: string) => ({
+      contractId,
+      wasmHash,
+      deployedAt: "2026-06-21T00:00:00.000Z",
+      sourcePath: "./contracts/counter",
+      wasmPath: "./target/counter.wasm",
+      dependencies: [],
+      resolvedDeployArgs: {},
+    });
+    let artifacts: CaatingaArtifacts = { project: "app", version: 2, networks: {} };
+    artifacts = updateArtifact(artifacts, "testnet", "counter", contract("COLD", "v1"));
+    artifacts = updateArtifact(artifacts, "testnet", "counter", contract("COLD", "v2"), {
+      supersedeReason: "upgrade",
+      upgradeType: "in-place",
+    });
+    artifacts = updateArtifact(artifacts, "testnet", "counter", contract("CNEW", "v3"), {
+      supersedeReason: "force-redeploy",
+    });
+
+    const restored = restoreArtifactFromHistory({
+      artifacts,
+      networkName: "testnet",
+      contractName: "counter",
+      contractId: "COLD",
+    });
+
+    const counter = restored.networks.testnet.contracts.counter;
+    expect(counter.contractId).toBe("COLD");
+    expect(counter.wasmHash).toBe("v2");
+  });
 });
