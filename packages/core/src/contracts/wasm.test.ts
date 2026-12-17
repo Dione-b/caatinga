@@ -1,15 +1,55 @@
 import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { CaatingaError, CaatingaErrorCode } from "../errors/CaatingaError.js";
 import {
+  buildStampPath,
   CURRENT_RUST_WASM_TARGET,
+  findBuildFeaturesMismatch,
+  hashWasm,
   LEGACY_RUST_WASM_TARGET,
   isMissingRustWasmTargetError,
   resolveWasmArtifactPath,
   toCurrentWasmTargetPath,
+  writeBuildStamp,
 } from "./wasm.js";
+
+describe("build stamp", () => {
+  let tmpDir: string;
+  let wasmPath: string;
+
+  beforeEach(async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-build-stamp-"));
+    wasmPath = path.join(tmpDir, "counter.wasm");
+    await writeFile(wasmPath, "wasm-bytes");
+  });
+
+  afterEach(async () => {
+    await rm(tmpDir, { recursive: true, force: true });
+  });
+
+  it("should_not_fail_when_the_stamp_cannot_be_written", async () => {
+    await mkdir(buildStampPath(wasmPath));
+
+    await expect(writeBuildStamp({ wasmPath, buildFeatures: [] })).resolves.toBeUndefined();
+  });
+
+  it.each(["null", "1", "[]", "{}", "not json"])(
+    "should_ignore_a_malformed_stamp (%s)",
+    async (content) => {
+      await writeFile(buildStampPath(wasmPath), content);
+
+      await expect(
+        findBuildFeaturesMismatch({
+          wasmPath,
+          wasmHash: await hashWasm(wasmPath),
+          buildFeatures: [],
+        })
+      ).resolves.toBeUndefined();
+    }
+  );
+});
 
 describe("wasm target paths", () => {
   let tmpDir: string;

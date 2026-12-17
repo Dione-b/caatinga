@@ -40,10 +40,11 @@ Between steps 3 and 4, the artifacts still describe the old WASM while the contr
 is usually about a second. If the process is interrupted between the two steps, it stays open until the artifacts are
 repaired (see [Interrupted deploy](./recovery-scenarios.md#interrupted-deploy)).
 
-Tools that only read the artifacts at startup are not affected. A long-running service that reloads the artifacts while
-it sends transactions can, during the window, build a call for an interface the contract no longer has. To guard
-against it, compare the contract's on-chain WASM hash with the artifact's `wasmHash` before each write, and pause writes
-while they differ. Reads can continue.
+A long-running service that reloads the artifacts while it sends transactions can, during the window, build a call for an
+interface the contract no longer has. A service that reads the artifacts only at startup keeps the old description until
+it restarts, not just during the window. To guard against both, compare the contract's on-chain WASM hash with the
+`wasmHash` the service loaded before each write, and pause writes while they differ. Reads can continue if the methods
+they call did not change.
 
 ### Redeploy
 
