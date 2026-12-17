@@ -65,7 +65,9 @@ Checks local setup before build, deploy, generate, or invoke:
 - `caatinga.config.ts` and `caatinga.artifacts.json`
 - Optional configured network and local Stellar CLI identity
 
-Each check is one row with a colored marker: green `✓` passed, yellow `!` passed with advisory warnings (listed under it), red `✗` failed. Failed rows are repeated under `Fix:` with what to do. The last line is `✓ Status: ready` or `✗ Status: blocked`, on stdout, and the exit code is non-zero when blocked.
+Each check is one row with a colored marker: green `✓` passed, yellow `!` passed with advisory warnings (listed under it), red `✗` failed.
+Failed rows are repeated under `Fix:` with what to do.
+The last line is `✓ Status: ready` or `✗ Status: blocked`, on stdout, and the exit code is non-zero when blocked.
 
 With `--network`:
 
@@ -400,7 +402,10 @@ Shared ZK flags:
 
 When verification returns `false`, the CLI exits with `CAATINGA_ZK_VERIFICATION_FAILED`.
 
-`ctg zk prove` and `ctg zk invoke` check their inputs before they start: `prove` needs `input.json` and the build outputs (`main.wasm`, `circuit_final.zkey`, `verification_key.json`), and `invoke` needs `proof.json` and `public.json` (and `verification_key.json` unless `--embed-vk`). A missing file is reported with the command that creates it, for example `Hint: Run \`ctg zk build main\`, then \`ctg zk prove main\` first.`, before snarkjs runs or the verifier is called.
+`ctg zk prove` and `ctg zk invoke` check their inputs before they start: `prove` needs `input.json` and the build outputs (`main.wasm`, `circuit_final.zkey`, `verification_key.json`),
+and `invoke` needs `proof.json` and `public.json` (and `verification_key.json` unless `--embed-vk`).
+A missing file is reported with the command that creates it, for example ``Hint: Run `ctg zk build main`, then `ctg zk prove main` first.``,
+before snarkjs runs or the verifier is called.
 
 Error codes the ZK commands surface:
 
