@@ -38,6 +38,11 @@ Each contract entry contains:
 
 Each item in the `history` array represents a superseded deployment:
 
+An in-place upgrade keeps the contract ID, so its history entry has the **same** `contractId` as the current
+deployment (with `upgradeType: "in-place"`). Consumers that list the contract IDs a contract has used, for example to
+query events across redeploys, should dedupe them. `listLineageContractIds(artifact)` from `@caatinga/core` returns
+them distinct, current first, then newest to oldest.
+
 - **`contractId`** (string): The historic contract address (contract strkey, same format as above).
 - **`wasmHash`** (string): The historic WASM hash (64 lowercase hex characters).
 - **`deployedAt`** (string): ISO-8601 Datetime representing the original deployment time.

@@ -87,7 +87,7 @@ Exported from `@caatinga/core` for power users and CI. **Additive changes are mi
 
 ### Artifacts
 
-`writeArtifacts`, `createInitialArtifacts`, `updateArtifact`, `restoreArtifactFromHistory`, `collectDeploymentMetadata`, `migrateArtifactsToV2`, `migrateArtifactsFile`, `rollbackContractArtifact`, `CURRENT_ARTIFACTS_SCHEMA_VERSION`, `collectProjectStatus`
+`writeArtifacts`, `createInitialArtifacts`, `updateArtifact`, `restoreArtifactFromHistory`, `collectDeploymentMetadata`, `migrateArtifactsToV2`, `migrateArtifactsFile`, `rollbackContractArtifact`, `listLineageContractIds`, `CURRENT_ARTIFACTS_SCHEMA_VERSION`, `collectProjectStatus`
 
 ### Deployment
 
