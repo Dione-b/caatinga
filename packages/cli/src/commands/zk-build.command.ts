@@ -1,15 +1,24 @@
+import { statSync } from "node:fs";
+import path from "node:path";
 import { type Command } from "commander";
-import { formatNetworkOrigin, loadConfig, resolveNetwork } from "@caatinga/core";
+import {
+  CaatingaError,
+  CaatingaErrorCode,
+  formatNetworkOrigin,
+  loadConfig,
+  resolveNetwork,
+} from "@caatinga/core";
 import {
   buildCircuit,
   DEV_CEREMONY_TYPE,
+  embeddedVkSourcePath,
   MPC_CEREMONY_TYPE,
   readCeremonyManifest,
 } from "@caatinga/zk";
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { createZkInstallProgress } from "../utils/zk-install-progress.js";
-import { resolveZkCircuit } from "../utils/zk-circuit.js";
+import { resolveEmbeddedVerifier, resolveZkCircuit } from "../utils/zk-circuit.js";
 import { assertZkBuildNetworkAllowed } from "../utils/zk-guardrails.js";
 import { getOrCreateZkCommand } from "./zk.command.js";
 
@@ -33,7 +42,9 @@ export function registerZkBuildCommand(program: Command): void {
       ) => {
         await runCliAction(async () => {
           const config = await loadConfig();
-          const { name, circuit, artifactsDir } = resolveZkCircuit(config, circuitName);
+          const target = resolveZkCircuit(config, circuitName);
+          const { name, circuit, artifactsDir } = target;
+          const verifier = options.embedVk ? resolveEmbeddedVerifier(config, target) : undefined;
 
           // The guard runs against the network the artifacts will be deployed to,
           // not just defaultNetwork: a testnet default must not let dev-ceremony
@@ -51,12 +62,22 @@ export function registerZkBuildCommand(program: Command): void {
             artifactsDir,
           });
 
-          if (options.embedVk) {
+          if (verifier) {
+            const vkPath = embeddedVkSourcePath(undefined, verifier.path);
+            const sourceDir = path.dirname(vkPath);
+            if (!statSync(sourceDir, { throwIfNoEntry: false })?.isDirectory()) {
+              throw new CaatingaError(
+                `Source directory for verifier "${verifier.name}" does not exist: "${sourceDir}".`,
+                CaatingaErrorCode.INVALID_CONFIG,
+                `Set contracts.${verifier.name}.path to a verifier crate with a src directory.`
+              );
+            }
+
             logger.warn(
-              "`--embed-vk` writes contracts/verifier/src/vk.rs and enables the `verify_proof_embedded` entrypoint."
+              `\`--embed-vk\` writes ${path.relative(process.cwd(), vkPath)} for the \`verify_proof_embedded\` entrypoint.`
             );
             logger.warn(
-              "The key is compiled into the contract: run `ctg build verifier` and `ctg upgrade verifier --source <admin>` (same contractId) before `ctg zk invoke <circuit> --embed-vk`. A verifier deployed without an upgrade entrypoint needs one `ctg deploy verifier --upgrade` (new contractId) instead."
+              `The key is compiled into the contract: run \`ctg build ${verifier.name}\` and \`ctg upgrade ${verifier.name} --source <admin>\` (same contractId) before \`ctg zk invoke ${name} --embed-vk\`. A verifier deployed without an upgrade entrypoint needs one \`ctg deploy ${verifier.name} --upgrade\` (new contractId) instead.`
             );
             logger.warn(
               "Prefer the dynamic VK flow (`verify_proof`) while the circuit is still changing; embedded VK suits a frozen circuit."
@@ -69,6 +90,7 @@ export function registerZkBuildCommand(program: Command): void {
             circuitPath: circuit.path,
             artifactsDir,
             embedVk: Boolean(options.embedVk),
+            ...(verifier && { verifierPath: verifier.path }),
             progress: createZkInstallProgress(),
           });
           logger.success(`Built circuit "${name}"`);

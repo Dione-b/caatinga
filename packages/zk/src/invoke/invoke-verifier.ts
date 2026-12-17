@@ -1,5 +1,6 @@
 import { invokeContract, loadConfig, readArtifacts, type CaatingaConfig } from "@caatinga/core";
 import path from "node:path";
+import { embeddedVkSourcePath } from "../artifacts/zk-paths.js";
 import { readJsonFile } from "../artifacts/files.js";
 import { ZkError } from "../errors/ZkError.js";
 import type { SnarkjsProof } from "../serialization/serialize-proof.js";
@@ -66,7 +67,9 @@ export async function invokeVerifier(
   } catch (error) {
     const trapLines = options.embedVk ? embeddedVkTrapLines(error) : [];
     if (trapLines.length > 0) {
-      throw await embeddedVkTrapError(options.verifierContract, cwd, error, trapLines);
+      const verifierPath = config.contracts?.[options.verifierContract]?.path;
+      const vkSource = embeddedVkSourcePath(cwd, verifierPath);
+      throw await embeddedVkTrapError(options.verifierContract, vkSource, error, trapLines);
     }
     throw error;
   }

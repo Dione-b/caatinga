@@ -1,4 +1,4 @@
-import type { CaatingaConfig } from "@caatinga/core";
+import { CaatingaError, CaatingaErrorCode, type CaatingaConfig } from "@caatinga/core";
 import { zkArtifactPaths, zkArtifactsDir, type ZkArtifactPaths } from "@caatinga/zk";
 
 type ZkCircuitConfig = NonNullable<CaatingaConfig["zk"]>["circuits"][string];
@@ -29,4 +29,19 @@ export function resolveZkCircuit(config: CaatingaConfig, circuitName?: string): 
 
   const artifactsDir = zkArtifactsDir(name);
   return { name, circuit, artifactsDir, artifacts: zkArtifactPaths(artifactsDir) };
+}
+
+export function resolveEmbeddedVerifier(config: CaatingaConfig, target: ZkCircuitTarget) {
+  const name = target.circuit.verifierContract;
+  if (!name || !Object.hasOwn(config.contracts, name)) {
+    throw new CaatingaError(
+      name
+        ? `Verifier contract "${name}" for circuit "${target.name}" is not defined in contracts.`
+        : `Verifier contract not configured for circuit "${target.name}".`,
+      CaatingaErrorCode.INVALID_CONFIG,
+      `Set zk.circuits.${target.name}.verifierContract to a contract in caatinga.config.ts.`
+    );
+  }
+
+  return { name, path: config.contracts[name].path };
 }
