@@ -1,3 +1,4 @@
+import { stripVTControlCharacters } from "node:util";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
 import type { CaatingaConfig } from "@caatinga/core";
@@ -106,6 +107,45 @@ describe("build command", () => {
       expect(warnings).toContain("build alone is not enough");
     } finally {
       warnSpy.mockRestore();
+      logSpy.mockRestore();
+    }
+  });
+
+  it("says what it is building, warns about a slow first build and reports the time taken", async () => {
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createBuildProgram().parseAsync(["node", "caatinga", "build", "counter"]);
+
+      const lines = logSpy.mock.calls.map((call) => stripVTControlCharacters(String(call[0])));
+      // The fixture's WASM path does not exist on disk, so this counts as a first build.
+      expect(lines[0]).toBe(
+        "› Building counter… first build compiles dependencies and can take a few minutes"
+      );
+      expect(lines[1]).toMatch(/^✔ Contract built: counter \(\d+\.\ds\)$/);
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("numbers each contract when building several", async () => {
+    const twoContracts: CaatingaConfig = {
+      ...config,
+      contracts: { ...config.contracts, token: { ...config.contracts.counter, path: "./t" } },
+    };
+    loadConfigMock.mockResolvedValue(twoContracts);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      await createBuildProgram().parseAsync(["node", "caatinga", "build"]);
+
+      const building = logSpy.mock.calls
+        .map((call) => stripVTControlCharacters(String(call[0])))
+        .filter((line) => line.startsWith("› "));
+      expect(building).toHaveLength(2);
+      expect(building[0]).toMatch(/^› \[1\/2\] Building counter…/);
+      expect(building[1]).toMatch(/^› \[2\/2\] Building token…/);
+    } finally {
       logSpy.mockRestore();
     }
   });

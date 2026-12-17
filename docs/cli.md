@@ -4,6 +4,8 @@ The CLI is intentionally thin. It delegates config, artifacts, command execution
 
 After `npm install -g @caatinga/cli` (or a local install), the package exposes two binaries that share the same entrypoint: **`ctg`** and **`caatinga`**. Docs and examples use `ctg`; `caatinga` is a legacy alias (`ctg doctor` ≡ `caatinga doctor`). Help text uses whichever name invoked the process.
 
+`ctg --help` groups commands by domain and ends with a numbered **Quick start** (`init` → `doctor` → `build` → `deploy`) for a first project; `ctg <command> --help` lists a command's options.
+
 ## Supported today vs not yet
 
 | Capability                     | Status                                                                                                             |
@@ -45,6 +47,12 @@ contract listed in `caatinga.config.ts` (same batch semantics as `ctg deploy` wi
 When `buildRoot` is configured and `contract` is omitted, Caatinga runs a single
 `stellar contract build` from that Cargo workspace root and then resolves each configured WASM.
 Pass a contract name to keep the per-contract build behavior.
+
+Before each build Caatinga prints what it is building (`› Building counter…`, numbered as
+`[1/2]`, `[2/2]` when building several), and each success line ends with the time it took
+(`✔ Contract built: counter (12.3s)`). Cargo's own output is not streamed, so when a contract's
+WASM is not on disk yet the line adds that the first build compiles dependencies and can take a
+few minutes.
 
 ## `ctg doctor`
 
