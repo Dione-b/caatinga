@@ -4,6 +4,8 @@ The CLI is intentionally thin. It delegates config, artifacts, command execution
 
 After `npm install -g @caatinga/cli` (or a local install), the package exposes two binaries that share the same entrypoint: **`ctg`** and **`caatinga`**. Docs and examples use `ctg`; `caatinga` is a legacy alias (`ctg doctor` ≡ `caatinga doctor`). Help text uses whichever name invoked the process.
 
+`ctg --help` groups commands by domain and ends with a numbered **Quick start** (`init` → `doctor` → `build` → `deploy`) for a first project; `ctg <command> --help` lists a command's options.
+
 ## Supported today vs not yet
 
 | Capability                     | Status                                                                                                             |
@@ -46,6 +48,12 @@ When `buildRoot` is configured and `contract` is omitted, Caatinga runs a single
 `stellar contract build` from that Cargo workspace root and then resolves each configured WASM.
 Pass a contract name to keep the per-contract build behavior.
 
+Before each build Caatinga prints what it is building (`› Building counter…`, numbered as
+`[1/2]`, `[2/2]` when building several), and each success line ends with the time it took
+(`✔ Contract built: counter (12.3s)`). Cargo's own output is not streamed, so when a contract's
+WASM is not on disk yet the line adds that the first build compiles dependencies and can take a
+few minutes.
+
 ## `ctg doctor`
 
 Flags: `--network`, `--source`, `--all-networks`, `--strict`, `--strict-env`, `--strict-bindings`
@@ -56,6 +64,10 @@ Checks local setup before build, deploy, generate, or invoke:
 - Project npm deps (`node_modules/@caatinga/core`)
 - `caatinga.config.ts` and `caatinga.artifacts.json`
 - Optional configured network and local Stellar CLI identity
+
+Each check is one row with a colored marker: green `✓` passed, yellow `!` passed with advisory warnings (listed under it), red `✗` failed.
+Failed rows are repeated under `Fix:` with what to do.
+The last line is `✓ Status: ready` or `✗ Status: blocked`, on stdout, and the exit code is non-zero when blocked.
 
 With `--network`:
 
@@ -183,7 +195,7 @@ already current). See [Artifacts versioning](./artifacts-versioning.md).
 
 ## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position>] [-y]`
 
-Runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
+By default, runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
 calls a deployed contract method with resolved placeholders (`${contracts.*.contractId}`,
 `${source.address}`). Hooks with `kind: "read"` (or entries in `postDeployRead`) simulate without
 signing; default `kind: "invoke"` submits a signed transaction.
@@ -194,18 +206,29 @@ see [Expect DSL](#expect-dsl)). Mismatch fails with `CAATINGA_POST_DEPLOY_VERIFY
 Use after a full deploy when wiring was skipped with `--no-wire`, or to re-apply authority edges
 on testnet after a partial failure.
 
-Hooks run one transaction each, so a hook that fails leaves the hooks before it applied on-chain.
-Running `ctg wire` again would repeat them, and a one-time call such as `initialize` would then
-fail. `--from` resumes instead: it skips every hook before the one named, by `contract.method`
-(first match) or by its 1-based position in run order (`postDeploy` first, then `postDeployRead`).
-For a hook that needs to run again, `ctg wire` and `ctg deploy` print its position, for example
-`ctg wire --network testnet --source deployer --from 2`. If an invoke returns successfully and its
-verification fails, check the on-chain state before deciding whether to continue: the CLI prints
-the command for the next hook, or says the failed hook was the last one. If an invoke fails after
-Stellar CLI signed its transaction (for example a timeout after submission), the CLI prints that
-transaction hash: look it up before running the hook again, since it may already be applied. A
-value that matches no hook fails with `CAATINGA_WIRE_FROM_NOT_FOUND` and lists the valid ones,
-before any mainnet confirmation prompt.
+A later failure leaves earlier confirmed writes on-chain. Restarting from the first hook can
+repeat a write or fail on a one-time call such as `initialize`.
+
+To resume, pass the first hook you want to run to `--from`. Use either `contract.method`
+(first match) or a 1-based position. Positions count all hooks, including reads, with
+`postDeploy` first and `postDeployRead` second. For example,
+`ctg wire --network testnet --source deployer --from 2` skips the first hook and runs the
+second and all remaining hooks. An unknown selector fails with `CAATINGA_WIRE_FROM_NOT_FOUND`
+before any mainnet confirmation prompt. The error lists the valid hooks and their positions
+when hooks are configured.
+
+When the failed hook can be retried, `ctg wire` and `ctg deploy` print a recovery command
+with its position.
+
+If an invoke succeeds and its `expect` check fails, verify the on-chain state and investigate
+why the check failed. Resume only after confirming that the intended write was applied and the
+state is suitable for the remaining hooks. The CLI prints the command for the next hook, or
+reports that the failed hook was the last one. In that case, verify the final state before
+treating wiring as complete.
+
+If an invoke fails after Stellar CLI signs its transaction (for example, a timeout after
+submission), the CLI prints its hash when available. Look up the transaction before rerunning
+the hook, since its write may already be on-chain.
 
 Transient failures (TxBadSeq, timeouts, connection resets) are retried automatically with
 exponential backoff (2s/5s default) before failing with `CAATINGA_INVOKE_FAILED`. A failure after
@@ -372,24 +395,31 @@ Circom Groth16 workflow (`ctg zk init`, `build`, `prove`, `invoke`). Full refere
 Shared ZK flags:
 
 - `--allow-dev-ceremony` — bypass mainnet guardrails for dev-ceremony artifacts (not for production)
-- `--embed-vk` on `zk build` — generates `contracts/verifier/src/vk.rs`; rebuild and redeploy the verifier before invoking with `--embed-vk`
+- `--embed-vk` on `zk build` — generates `src/vk.rs` in the crate of the circuit's `verifierContract` (required); rebuild and upgrade that verifier before invoking with `--embed-vk`
 - `--ceremony <path>` on `zk import-ceremony` — directory holding the ceremony output; `--source-url`, `--ceremony-name`, `--participants` and `--retrieved-at` record provenance
 
 `ctg estimate verify <circuit> [--network <name>]` reports the CPU/memory budget for verifying that circuit, and flags a network below protocol 27.
 
 When verification returns `false`, the CLI exits with `CAATINGA_ZK_VERIFICATION_FAILED`.
 
+`ctg zk prove` and `ctg zk invoke` check their inputs before they start: `prove` needs `input.json` and the build outputs (`main.wasm`, `circuit_final.zkey`, `verification_key.json`),
+and `invoke` needs `proof.json` and `public.json` (and `verification_key.json` unless `--embed-vk`).
+A missing file is reported with the command that creates it, for example ``Hint: Run `ctg zk build main`, then `ctg zk prove main` first.``,
+before snarkjs runs or the verifier is called.
+
 Error codes the ZK commands surface:
 
-| Code                                        | Cause                                                                                                                      |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED`          | Mainnet deploy/invoke with dev ceremony artifacts, unless an audited ceremony is imported or `--allow-dev-ceremony` is set |
-| `CAATINGA_ZK_PROTOCOL_VERSION_UNSUPPORTED`  | Network is below protocol 27, which the verifier wasm (`soroban-sdk` 27) requires                                          |
-| `CAATINGA_ZK_INPUT_CONTAINS_PUBLIC_SIGNALS` | `circuits/input.json` holds a signal the circuit does not accept as input                                                  |
-| `CAATINGA_ZK_EMBED_VK_UNSUPPORTED`          | `--embed-vk` invoke without a generated `vk.rs`                                                                            |
-| `CAATINGA_ZK_CEREMONY_INCOMPATIBLE`         | Imported ceremony artifacts do not match the circuit                                                                       |
-| `CAATINGA_ZK_CEREMONY_TAMPERED`             | Imported ceremony artifacts changed since import, or fail `ctg zk verify-ceremony`                                         |
-| `CAATINGA_ZK_VERIFICATION_FAILED`           | On-chain verifier returned `false`                                                                                         |
+| Code                                        | Cause                                                                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `CAATINGA_ZK_DEV_CEREMONY_BLOCKED`          | Mainnet deploy/invoke with dev ceremony artifacts, unless an audited ceremony is imported or `--allow-dev-ceremony` is set            |
+| `CAATINGA_ZK_PROTOCOL_VERSION_UNSUPPORTED`  | Network is below protocol 27, which the verifier wasm (`soroban-sdk` 27) requires                                                     |
+| `CAATINGA_ZK_INPUT_CONTAINS_PUBLIC_SIGNALS` | `circuits/input.json` holds a signal the circuit does not accept as input                                                             |
+| `CAATINGA_ZK_EMBED_VK_UNSUPPORTED`          | `--embed-vk` invoke without a generated `vk.rs`                                                                                       |
+| `CAATINGA_ZK_CEREMONY_INCOMPATIBLE`         | Imported ceremony artifacts do not match the circuit                                                                                  |
+| `CAATINGA_ZK_CEREMONY_TAMPERED`             | Imported ceremony artifacts changed since import, or fail `ctg zk verify-ceremony`                                                    |
+| `CAATINGA_ZK_VERIFICATION_FAILED`           | On-chain verifier returned `false`                                                                                                    |
+| `CAATINGA_ARTIFACT_NOT_FOUND`               | A step ran before the one that produces its files: `prove` before `build`, `invoke` before `prove`; the hint names the command to run |
+| `CAATINGA_INVALID_CONFIG`                   | Unknown circuit name, no circuits configured, or `invoke` on a circuit without `verifierContract`                                     |
 
 ## Stellar CLI compatibility
 

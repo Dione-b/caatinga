@@ -53,14 +53,14 @@ Walkthrough: [ZK project](./tutorials/zk-project.md). Command loop: [Cheatsheet 
 | `ctg zk init [project] --force`                      | Overwrite existing scaffold files.                                                                                                                         |
 | `ctg zk build [circuit]`                             | Compile Circom (`-p bls12381`) and run dev trusted setup. Imported ceremony artifacts are reused when present.                                             |
 | `ctg zk build [circuit] -n, --network <name>`        | Network the artifacts are meant for (defaults to `defaultNetwork`); the mainnet guardrail checks this network.                                             |
-| `ctg zk build [circuit] --embed-vk`                  | Also emit `contracts/verifier/src/vk.rs`, enabling the `verify_proof_embedded` entrypoint.                                                                 |
+| `ctg zk build [circuit] --embed-vk`                  | Emit `src/vk.rs` in the circuit’s configured verifier crate for `verify_proof_embedded`.                                                                   |
 | `ctg zk build [circuit] --allow-dev-ceremony`        | Allow dev-ceremony artifacts on mainnet (not for production).                                                                                              |
 | `ctg zk import-ceremony [circuit] --ceremony <path>` | Replace dev artifacts with an external MPC ceremony's `circuit_final.zkey` + `verification_key.json`, pinned by sha256.                                    |
 | `ctg zk verify-ceremony [circuit]`                   | Offline check of an import: artifact hashes, `snarkjs zkey verify`, and the VK against the zkey.                                                           |
 | `ctg zk prove [circuit]`                             | Generate `proof.json` and `public.json` from `input.json`.                                                                                                 |
 | `ctg zk prove [circuit] --debug`                     | Emit intermediate `witness.wtns` for debugging.                                                                                                            |
 | `ctg zk invoke [circuit] --source <id>`              | Serialize snarkjs output and call `verify_proof` on-chain (dynamic VK). `--source` is required; also `-n, --network`, `-y, --yes`, `--allow-dev-ceremony`. |
-| `ctg zk invoke [circuit] --embed-vk`                 | Call `verify_proof_embedded` instead, using the VK baked into the contract. Requires `ctg zk build <circuit> --embed-vk` and `ctg upgrade verifier`.       |
+| `ctg zk invoke [circuit] --embed-vk`                 | Call `verify_proof_embedded` instead, using the VK baked into the contract. Requires `ctg zk build <circuit> --embed-vk` and `ctg upgrade <verifier>`.     |
 
 Artifacts land in `.artifacts/zk/<circuit>/`. `ctg estimate verify <circuit>` reports the
 CPU/memory budget before you deploy.
@@ -189,13 +189,34 @@ Both entrypoints live in the verifier scaffold, so enabling one does not remove 
 | `verify_proof`          | `vk`, `proof`, `pub_signals` | dynamic VK                           |
 | `verify_proof_embedded` | `proof`, `pub_signals`       | `ctg zk invoke <circuit> --embed-vk` |
 
+Both entrypoints in the updated scaffold reject public signals outside the BLS12-381 scalar
+field with `NonCanonicalSignal` (code 2). The contract interface still accepts `vec<u256>` and
+`ctg zk invoke` continues to use the canonical values snarkjs writes to `public.json`.
+
+### Updating an existing verifier
+
+Apply the full verifier patch to `contracts/verifier/src/lib.rs`. Both entrypoints and the
+shared `verify_with_vk` helper must accept raw `Vec<U256>` signals. Include the field order
+and `NonCanonicalSignal` error variant, check every signal against the field order, and
+convert to `Fr` only after the check. The SDK already reduces values received as `Fr`, so the
+range check needs the original `U256` values.
+
+Keep the generated `vk.rs` if the verifier uses an embedded key. Rebuild the verifier, then
+upgrade it in place with the admin identity or follow the redeploy instructions below for
+verifiers without an upgrade entrypoint.
+
 ### Embedded VK (`--embed-vk`)
 
-`ctg zk build --embed-vk` writes `contracts/verifier/src/vk.rs` with real BLS12-381
-coordinates from `verification_key.json`, and the verifier gains a
-`verify_proof_embedded` entrypoint. Re-run the command after circuit changes to regenerate
-the file — the CLI rejects `--embed-vk` invokes while `vk.rs` is still the scaffold
-placeholder or absent (`CAATINGA_ZK_EMBED_VK_UNSUPPORTED`).
+`ctg zk build <circuit> --embed-vk` writes BLS12-381 coordinates from the circuit’s
+`verification_key.json` to `src/vk.rs` under `contracts[verifierContract].path`. Set
+`zk.circuits.<circuit>.verifierContract` to a configured contract with an existing `src`
+directory. The CLI checks the path before compiling.
+
+For several circuits, configure a separate verifier crate for each embedded key. A
+verifier crate has one `src/vk.rs` file, so circuits configured with the same crate share
+that file and `ctg zk build --embed-vk` warns that it replaces the other key. Re-run the build after circuit changes. `ctg zk invoke --embed-vk` checks the
+same file and reports `CAATINGA_ZK_EMBED_VK_UNSUPPORTED` if it is missing or still the
+scaffold placeholder.
 
 The key is compiled into the contract, so enabling it means shipping new verifier WASM. The
 verifier scaffold is admin-gated and upgradeable, so `ctg upgrade` swaps the WASM **in place
@@ -378,6 +399,17 @@ same arguments `ctg zk invoke` sends:
 The weekly `zk-smoke` job re-runs the benchmark and publishes the table in its job summary
 and in the `zk-testnet-smoke-artifacts` upload. For your own circuit, simulate the real call:
 `stellar contract invoke --send=no -- verify_proof ...`.
+
+### Hashes shared between a circuit and application
+
+`ctg zk build` targets the BLS12-381 scalar field. The standard Poseidon implementations
+in `circomlib` and `circomlibjs` use parameters for BN254. A circuit can compile for BLS12-381
+and still disagree with the BN254 hash computed by your application.
+
+Choose a Poseidon implementation with BLS12-381 parameters on both sides. Match the
+parameter set, input arity, input order and field encoding. Compare a known input and
+digest through the circuit witness and your application before generating proofs or
+constructing a Merkle tree.
 
 ### Live-network checks
 

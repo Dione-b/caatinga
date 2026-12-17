@@ -86,6 +86,9 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+      vitest:
+        specifier: ^2.1.8
+        version: 2.1.9(@types/node@22.20.7)(jsdom@25.0.1(bufferutil@4.1.0))
 
   packages/cli:
     dependencies:

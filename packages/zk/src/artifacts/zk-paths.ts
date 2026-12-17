@@ -65,6 +65,8 @@ export function verifierSourceDir(cwd: string = process.cwd()): string {
 }
 
 /** `vk.rs` that `ctg zk build --embed-vk` generates into the verifier contract. */
-export function embeddedVkSourcePath(cwd: string = process.cwd()): string {
-  return path.join(verifierSourceDir(cwd), "vk.rs");
+export function embeddedVkSourcePath(cwd: string = process.cwd(), verifierPath?: string): string {
+  const sourceDir =
+    verifierPath === undefined ? verifierSourceDir(cwd) : path.resolve(cwd, verifierPath, "src");
+  return path.join(sourceDir, "vk.rs");
 }

@@ -1,6 +1,9 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Command } from "commander";
-import { CaatingaErrorCode } from "@caatinga/core";
+import { CaatingaErrorCode, loadConfig } from "@caatinga/core";
 import { registerZkInvokeCommand } from "./zk-invoke.command.js";
 
 const invokeVerifierMock = vi.hoisted(() => vi.fn());
@@ -207,6 +210,45 @@ describe("zk invoke command", () => {
       expect(invokeVerifierMock).not.toHaveBeenCalled();
     } finally {
       errorSpy.mockRestore();
+    }
+  });
+
+  it("checks the selected crate before invoking with --embed-vk", async () => {
+    const root = await mkdtemp(path.join(os.tmpdir(), "caatinga-embed-vk-invoke-"));
+    try {
+      const src = path.join(root, "src");
+      await mkdir(src);
+      await writeFile(path.join(src, "vk.rs"), "// generated verification key\n");
+      vi.mocked(loadConfig).mockResolvedValueOnce({
+        ...mockConfig,
+        contracts: {
+          renamed_verifier: { ...mockConfig.contracts.verifier, path: root },
+        },
+        zk: {
+          circuits: {
+            main: { ...mockConfig.zk.circuits.main, verifierContract: "renamed_verifier" },
+          },
+        },
+      });
+      const program = new Command();
+      program.exitOverride();
+      registerZkInvokeCommand(program);
+      await program.parseAsync([
+        "node",
+        "caatinga",
+        "zk",
+        "invoke",
+        "main",
+        "--source",
+        "alice",
+        "--embed-vk",
+      ]);
+
+      expect(invokeVerifierMock).toHaveBeenCalledWith(
+        expect.objectContaining({ embedVk: true, verifierContract: "renamed_verifier" })
+      );
+    } finally {
+      await rm(root, { recursive: true, force: true });
     }
   });
 

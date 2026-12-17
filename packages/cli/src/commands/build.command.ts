@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { Command } from "commander";
 import {
   buildContract,
@@ -10,6 +11,7 @@ import {
 import { runCliAction } from "../utils/errors.js";
 import { logger } from "../utils/logger.js";
 import { npxCli } from "../utils/cli-name.js";
+import { formatElapsed } from "../utils/format-elapsed.js";
 import { evaluateDeployCoverage } from "./doctor-deploy-coverage.js";
 
 export function registerBuildCommand(program: Command): void {
@@ -22,21 +24,30 @@ export function registerBuildCommand(program: Command): void {
         const config = await loadConfig();
 
         if (config.buildRoot && !contractName) {
+          const startedAt = Date.now();
+          logger.muted(`Building workspace ${config.buildRoot}${firstBuildNote(config)}`);
           const result = await buildWorkspace({ config });
-          logger.success(`Workspace built: ${result.buildPath}`);
+          logger.success(
+            `Workspace built: ${result.buildPath} (${formatElapsed(Date.now() - startedAt)})`
+          );
           for (const contract of result.contracts) {
             logger.info(`  ${contract.name}: ${contract.config.wasm}`);
           }
         } else {
           const contractNames = contractName ? [contractName] : Object.keys(config.contracts);
 
-          for (const name of contractNames) {
+          for (const [index, name] of contractNames.entries()) {
+            const step = contractNames.length > 1 ? `[${index + 1}/${contractNames.length}] ` : "";
+            const startedAt = Date.now();
+            logger.muted(`${step}Building ${name}${firstBuildNote(config, name)}`);
             const result = await buildContract({
               config,
               contractName: name,
             });
 
-            logger.success(`Contract built: ${result.contract.name}`);
+            logger.success(
+              `Contract built: ${result.contract.name} (${formatElapsed(Date.now() - startedAt)})`
+            );
             logger.info(`  WASM: ${result.contract.config.wasm}`);
           }
         }
@@ -44,6 +55,18 @@ export function registerBuildCommand(program: Command): void {
         await warnIfDefaultNetworkNeedsDeploy(config);
       })
     );
+}
+
+/**
+ * While Cargo compiles, `stellar contract build` prints nothing through Caatinga, and a
+ * first build can take minutes. When no WASM is on disk yet, say so up front, so a
+ * silent terminal does not look like a hang.
+ */
+function firstBuildNote(config: CaatingaConfig, contractName?: string): string {
+  const names = contractName ? [contractName] : Object.keys(config.contracts);
+  const wasmPaths = names.map((name) => config.contracts[name]?.wasm).filter(Boolean);
+  const firstBuild = wasmPaths.length > 0 && wasmPaths.some((wasm) => !existsSync(wasm as string));
+  return firstBuild ? "… first build compiles dependencies and can take a few minutes" : "…";
 }
 
 async function warnIfDefaultNetworkNeedsDeploy(config: CaatingaConfig): Promise<void> {

@@ -52,8 +52,7 @@ Copy `.env.example` to `.env` and set `VITE_WALLETCONNECT_PROJECT_ID` before usi
 ## What this shows
 
 - Select xBull, Albedo, Freighter, Rabet, or WalletConnect.
-- Switch between testnet and public wallet networks.
-- Display the public address.
+- Display the connected wallet's public address and native XLM balance on Stellar Testnet.
 - Load contract artifacts.
 - Register generated counter bindings.
 - Instantiate `@caatinga/client`.

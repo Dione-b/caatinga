@@ -124,7 +124,7 @@ curl -s -o /dev/null -w "%{http_code}" https://soroban-testnet.stellar.org
 
 `client error (Connect)` or `Request rejected 503` means the RPC is unreachable or overloaded: rerun the same `ctg deploy` (contracts already recorded are skipped). Errors about the account or balance point to the identity below.
 
-**Fix:** Re-run the printed `stellar contract deploy` command for full output. Check funded identity:
+**Fix:** Re-run the printed `stellar contract deploy` command for full output. The command in `Command failed: ...` is shell-quoted (for example `--network-passphrase 'Test SDF Network ; September 2015'`), so it can be pasted into a terminal as it is. Check funded identity:
 
 ```bash
 stellar keys address alice
@@ -182,7 +182,7 @@ CAATINGA_SOURCE=my-mainnet-key ctg smoke --network mainnet
 
 ## 12. `CAATINGA_RUST_TARGET_NOT_FOUND`
 
-**Symptom:** Build fails mentioning `wasm32v1-none`.
+**Symptom:** Build fails and the tool output says the `wasm32v1-none` target is not installed (for example ``the `wasm32v1-none` target may not be installed``).
 
 **Fix:**
 
@@ -190,6 +190,8 @@ CAATINGA_SOURCE=my-mainnet-key ctg smoke --network mainnet
 rustup target add wasm32v1-none
 ctg build counter
 ```
+
+If `rustup target list --installed` already lists `wasm32v1-none` (or `ctg doctor` shows `✓ wasm32v1-none target installed`), the failure is something else: a compile error in the contract is reported as `CAATINGA_BUILD_FAILED`, with the compiler output in the hint.
 
 ---
 

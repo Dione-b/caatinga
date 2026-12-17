@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { contract, Networks, StrKey } from "@stellar/stellar-sdk";
 import { CaatingaErrorCode } from "@caatinga/core/browser";
 import {
   normalizeSimulationValue,
@@ -34,6 +35,46 @@ describe("transaction-simulate", () => {
       expect.objectContaining({
         code: CaatingaErrorCode.XDR_RESULT_FAILED,
         message: expect.stringContaining("MalformedVerifyingKey"),
+      })
+    );
+  });
+
+  it("keeps the contract error number when the SDK has no variant documentation", async () => {
+    const undocumentedError = { message: "" };
+    const rpcUrl = "https://rpc.example";
+    const transaction = await contract.AssembledTransaction.build({
+      contractId: StrKey.encodeContract(Buffer.alloc(32)),
+      method: "read",
+      networkPassphrase: Networks.TESTNET,
+      rpcUrl,
+      simulate: false,
+      parseResultXdr: () => 0,
+      errorTypes: { 2: { message: "" }, 3: undocumentedError },
+    });
+    transaction.simulation = {
+      id: "1",
+      latestLedger: 1,
+      _parsed: true,
+      events: [],
+      error: "HostError: Error(Contract, #3)",
+    };
+
+    expect(() => readSimulationResult(transaction, "counter", "read", rpcUrl)).toThrow(
+      expect.objectContaining({
+        code: CaatingaErrorCode.XDR_RESULT_FAILED,
+        message: expect.stringContaining("contract error #3"),
+        cause: undocumentedError,
+      })
+    );
+  });
+
+  it("reports an undocumented variant when a custom binding provides no error mapping", () => {
+    const raw = { result: new contract.Err({ message: "" }) };
+
+    expect(() => readSimulationResult(raw, "counter", "read", "https://rpc.example")).toThrow(
+      expect.objectContaining({
+        code: CaatingaErrorCode.XDR_RESULT_FAILED,
+        message: 'Simulation for "counter.read" returned an undocumented contract error.',
       })
     );
   });

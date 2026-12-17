@@ -3,6 +3,7 @@ import path from "node:path";
 import { access, mkdir } from "node:fs/promises";
 import { hashFileContents, readJsonFile } from "../artifacts/files.js";
 import { zkArtifactPaths } from "../artifacts/zk-paths.js";
+import { assertProveInputs } from "../artifacts/step-artifacts.js";
 import { ensureSnarkjs } from "../install/lazy-install-zk-tools.js";
 import type { ZkInstallProgress } from "../install/install-progress.js";
 import { toZkInputError } from "./input-errors.js";
@@ -22,9 +23,20 @@ export function resolveCircuitWasmPath(artifactsDir: string): string {
 }
 
 export async function proveCircuit(options: ProveCircuitOptions): Promise<void> {
-  const snarkjs = await ensureSnarkjs(options.progress);
   const artifacts = zkArtifactPaths(path.resolve(options.artifactsDir));
   const inputPath = path.resolve(options.inputPath);
+
+  // Before snarkjs runs: a missing step reports which command to run, and a missing
+  // verification key can no longer leave a new proof next to a stale prove.json.
+  await assertProveInputs({
+    circuitName: options.circuitName,
+    wasmPath: artifacts.wasm,
+    zkeyPath: artifacts.zkey,
+    verificationKeyPath: artifacts.verificationKey,
+    inputPath,
+  });
+
+  const snarkjs = await ensureSnarkjs(options.progress);
 
   await mkdir(artifacts.dir, { recursive: true });
 
