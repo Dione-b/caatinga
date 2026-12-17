@@ -96,9 +96,11 @@ export function restoreArtifactFromHistory(input: {
     return input.artifacts;
   }
 
-  const fromHistory = (current.history ?? []).find(
-    (entry) => entry.contractId === input.contractId
-  );
+  // An in-place upgrade or an earlier rollback repeats a contract ID in history. The last
+  // entry is the WASM the contract was running when it was superseded.
+  const fromHistory = (current.history ?? [])
+    .filter((entry) => entry.contractId === input.contractId)
+    .at(-1);
 
   if (!fromHistory) {
     throw new CaatingaError(
