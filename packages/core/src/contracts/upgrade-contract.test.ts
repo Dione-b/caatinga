@@ -159,6 +159,7 @@ describe("upgradeContractInPlace", () => {
     });
 
     expect(result.skipped).toBe(true);
+    expect(result.artifactPath).toBe(path.resolve(tmpDir, "caatinga.artifacts.json"));
     const uploadCalls = runCommand.mock.calls.filter(([, args]) => args[1] === "upload");
     const invokeCalls = runCommand.mock.calls.filter(([, args]) => args[1] === "invoke");
     expect(uploadCalls).toHaveLength(0);

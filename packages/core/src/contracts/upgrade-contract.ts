@@ -1,3 +1,4 @@
+import path from "node:path";
 import { withArtifactsLock } from "../artifacts/artifacts-lock.js";
 import { readArtifacts } from "../artifacts/read-artifacts.js";
 import { updateArtifact } from "../artifacts/update-artifact.js";
@@ -102,7 +103,7 @@ export async function upgradeContractInPlace(
       wasmHash: existing.wasmHash,
       network,
       skipped: true,
-      artifactPath: cwd,
+      artifactPath: path.resolve(cwd, "caatinga.artifacts.json"),
     };
   }
 
