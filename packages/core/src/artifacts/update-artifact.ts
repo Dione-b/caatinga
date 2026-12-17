@@ -108,7 +108,6 @@ export function restoreArtifactFromHistory(input: {
     );
   }
 
-  const supersededAt = new Date().toISOString();
   const restoredArtifact: ContractArtifact = {
     contractId: fromHistory.contractId,
     wasmHash: fromHistory.wasmHash,
@@ -118,21 +117,15 @@ export function restoreArtifactFromHistory(input: {
     dependencies: current.dependencies,
     resolvedDeployArgs: current.resolvedDeployArgs,
     ...(fromHistory.metadata ? { metadata: fromHistory.metadata } : {}),
-    history: [
-      ...(current.history ?? []),
-      {
-        contractId: current.contractId,
-        wasmHash: current.wasmHash,
-        deployedAt: current.deployedAt,
-        supersededAt,
-        reason: "rollback",
-        ...(current.metadata ? { metadata: current.metadata } : {}),
-      },
-    ],
   };
 
+  // Let updateArtifact append the superseded contract with reason "rollback".
+  // Building the history here was silently discarded: without a supersedeReason,
+  // appendHistory returns the existing history, which takes precedence.
   return {
-    ...updateArtifact(input.artifacts, input.networkName, input.contractName, restoredArtifact),
+    ...updateArtifact(input.artifacts, input.networkName, input.contractName, restoredArtifact, {
+      supersedeReason: "rollback",
+    }),
     version: 2,
   };
 }
