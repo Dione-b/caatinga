@@ -89,6 +89,39 @@ describe("runCommand timeout", () => {
   });
 });
 
+describe("runCommand failure cause (#407)", () => {
+  beforeEach(() => {
+    execaMock.mockReset();
+  });
+
+  it("should_put_the_underlying_cause_in_the_message_and_keep_the_full_output_in_the_hint", async () => {
+    const output = "ℹ️ Simulating transaction…\n❌ error: client error (Connect)\n";
+    execaMock.mockRejectedValueOnce({ all: output, exitCode: 1 });
+
+    const error = await runCommand("stellar", ["contract", "deploy"], {
+      skipStellarVersionCheck: true,
+      failureCode: CaatingaErrorCode.DEPLOY_FAILED,
+    }).catch((caught: unknown) => caught);
+
+    expect(error).toMatchObject({
+      code: CaatingaErrorCode.DEPLOY_FAILED,
+      message: "Command failed: stellar contract deploy\nCause: error: client error (Connect)",
+      hint: output,
+    });
+  });
+
+  it("should_keep_the_previous_message_and_hint_when_there_is_no_output", async () => {
+    execaMock.mockRejectedValueOnce({ all: "", exitCode: 1 });
+
+    await expect(
+      runCommand("stellar", ["contract", "invoke"], { skipStellarVersionCheck: true })
+    ).rejects.toMatchObject({
+      message: "Command failed: stellar contract invoke",
+      hint: "Re-run the command with the underlying tool directly for full diagnostics.",
+    });
+  });
+});
+
 describe("runCommand failure message", () => {
   beforeEach(() => {
     execaMock.mockReset();
@@ -110,7 +143,9 @@ describe("runCommand failure message", () => {
 
     await expect(
       runCommand("stellar", args, { skipStellarVersionCheck: true })
-    ).rejects.toMatchObject({ message: `Command failed: ${pasteable}` });
+    ).rejects.toMatchObject({
+      message: `Command failed: ${pasteable}\nCause: boom`,
+    });
   });
 
   it("should_quote_the_command_in_the_timeout_message_too", async () => {
