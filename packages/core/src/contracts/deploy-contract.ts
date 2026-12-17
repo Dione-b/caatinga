@@ -20,6 +20,8 @@ import { resolveDeployArgs, type DeployArgValue } from "./resolve-deploy-args.js
 import { assertSafeSourceAccount } from "./source-account.js";
 import { resolveContract } from "./resolve-contract.js";
 import {
+  findBuildFeaturesMismatch,
+  formatBuildFeaturesMismatchWarning,
   formatStaleWasmWarning,
   hashWasm,
   isWasmOlderThanSources,
@@ -66,20 +68,34 @@ export async function deployContract(options: DeployContractOptions) {
     wasmPath,
   };
 
+  const localWasmHash = await hashWasm(wasmPath);
+
   let staleWasmWarning: string | undefined;
   if (options.checkStaleWasm !== false) {
-    const stale = await isWasmOlderThanSources({
+    const configuredBuildFeatures = contract.config.buildFeatures ?? [];
+    const builtWith = await findBuildFeaturesMismatch({
       wasmPath,
-      contractPath: contract.sourcePath,
+      wasmHash: localWasmHash,
+      buildFeatures: configuredBuildFeatures,
     });
-    if (stale) {
+    if (builtWith) {
+      staleWasmWarning = formatBuildFeaturesMismatchWarning({
+        contractName: contract.name,
+        builtWith,
+        configured: configuredBuildFeatures,
+      });
+    } else if (
+      await isWasmOlderThanSources({
+        wasmPath,
+        contractPath: contract.sourcePath,
+      })
+    ) {
       staleWasmWarning = formatStaleWasmWarning(contract.name);
     }
   }
 
   const artifactsBefore = await readArtifacts(cwd);
   const existing = artifactsBefore.networks[network.name]?.contracts[contract.name];
-  const localWasmHash = await hashWasm(wasmPath);
 
   if (existing?.contractId && !options.force) {
     if (options.ifChanged) {

@@ -43,7 +43,10 @@ export function registerDeployCommand(program: Command): void {
     .option("--upgrade", "Redeploy with upgrade history (alias for --force with upgrade reason)")
     .option("--dry-run", "Estimate deploy cost without submitting (runs ctg estimate deploy)")
     .option("--no-deps", "Do not deploy missing dependencies for a selected contract")
-    .option("--no-stale-check", "Do not warn when WASM may be older than contract sources")
+    .option(
+      "--no-stale-check",
+      "Do not warn when WASM may be older than contract sources or build config"
+    )
     .option("--verify-deps", "Verify dependency contract IDs exist on-chain before deploy")
     .option("--no-generate", "Skip TypeScript bindings generation after deploy")
     .option("--no-wire", "Skip configured post-deploy wiring hooks after a full deploy")

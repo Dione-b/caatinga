@@ -1,4 +1,4 @@
-import { access, mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,7 +12,7 @@ vi.mock("../shell/run-command.js", () => ({
 }));
 
 import { buildContract } from "./build-contract.js";
-import { CURRENT_RUST_WASM_TARGET } from "./wasm.js";
+import { buildStampPath, CURRENT_RUST_WASM_TARGET, hashWasm } from "./wasm.js";
 
 const baseConfig: CaatingaConfig = {
   project: "app",
@@ -100,6 +100,12 @@ describe("buildContract", () => {
         failureCode: CaatingaErrorCode.BUILD_FAILED,
       }
     );
+
+    const stamp = JSON.parse(await readFile(buildStampPath(wasmPath), "utf8"));
+    expect(stamp).toEqual({
+      wasmHash: await hashWasm(wasmPath),
+      buildFeatures: ["--no-default-features", "--features", "testnet"],
+    });
   });
 
   it("should_not_pass_flags_when_buildFeatures_is_omitted", async () => {

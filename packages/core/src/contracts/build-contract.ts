@@ -7,6 +7,7 @@ import {
   CURRENT_RUST_WASM_TARGET,
   isMissingRustWasmTargetError,
   resolveWasmArtifactPath,
+  writeBuildStamp,
 } from "./wasm.js";
 
 export type BuildContractOptions = {
@@ -48,6 +49,7 @@ export async function buildContract(options: BuildContractOptions) {
   const wasmPath = await resolveWasmArtifactPath(contract.wasmPath, {
     sourcePath: contract.sourcePath,
   });
+  await writeBuildStamp({ wasmPath, buildFeatures: contract.config.buildFeatures ?? [] });
 
   return {
     contract: {
