@@ -58,4 +58,11 @@ describe("logger", () => {
     expect(logSpy).toHaveBeenCalledWith(`${chalk.red("✗")} ${chalk.red("network testnet found")}`);
     expect(errorSpy).not.toHaveBeenCalled();
   });
+
+  it("should indent a nested check row, marker included", () => {
+    logger.check("warn", "STELLAR_CLI_UNTESTED_VERSION: newer than 28.0.0", 2);
+    expect(logSpy).toHaveBeenCalledWith(
+      `  ${chalk.yellow("!")} STELLAR_CLI_UNTESTED_VERSION: newer than 28.0.0`
+    );
+  });
 });

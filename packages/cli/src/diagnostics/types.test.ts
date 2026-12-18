@@ -30,7 +30,7 @@ describe("printDiagnostic", () => {
 
     expect(lines()).toEqual([
       `${chalk.yellow("!")} Stellar CLI 30.0.1 (1 warning)`,
-      `${chalk.yellow("!")}   STELLAR_CLI_UNTESTED_VERSION: newer than 28.0.0`,
+      `  ${chalk.yellow("!")} STELLAR_CLI_UNTESTED_VERSION: newer than 28.0.0`,
     ]);
   });
 

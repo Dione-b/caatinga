@@ -125,6 +125,7 @@ describe("zk invoke command", () => {
       vkPath: ".artifacts/zk/main/verification_key.json",
       publicSignalsPath: ".artifacts/zk/main/public.json",
       embedVk: false,
+      circuitName: "main",
       config: mockConfig,
     });
   });

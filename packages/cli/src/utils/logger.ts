@@ -27,10 +27,12 @@ export const logger = {
   /**
    * One row of a checklist such as `ctg doctor`: a colored ✓ / ! / ✗ marker and
    * no `ℹ` prefix, so a failing or warning row stands out from passing ones.
+   * `indent` nests a row, marker included, under the row above it.
    */
-  check(status: CheckStatus, message: string) {
+  check(status: CheckStatus, message: string, indent = 0) {
     const marker = CHECK_MARKERS[status];
-    console.log(`${marker} ${status === "fail" ? chalk.red(message) : message}`);
+    const text = status === "fail" ? chalk.red(message) : message;
+    console.log(`${" ".repeat(indent)}${marker} ${text}`);
   },
 };
 

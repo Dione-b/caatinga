@@ -35,6 +35,13 @@ describe("build stamp", () => {
     await expect(writeBuildStamp({ wasmPath, buildFeatures: [] })).resolves.toBeUndefined();
   });
 
+  it("should_not_fail_when_the_wasm_cannot_be_read", async () => {
+    await rm(wasmPath);
+
+    await expect(writeBuildStamp({ wasmPath, buildFeatures: [] })).resolves.toBeUndefined();
+    await expect(access(buildStampPath(wasmPath))).rejects.toThrow();
+  });
+
   it.each(["null", "1", "[]", "{}", "not json"])(
     "should_ignore_a_malformed_stamp (%s)",
     async (content) => {
