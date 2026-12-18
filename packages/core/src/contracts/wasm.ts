@@ -254,11 +254,11 @@ export async function writeBuildStamp(input: {
   wasmPath: string;
   buildFeatures: string[];
 }): Promise<void> {
-  const stamp: BuildStamp = {
-    wasmHash: await hashWasm(input.wasmPath),
-    buildFeatures: input.buildFeatures,
-  };
   try {
+    const stamp: BuildStamp = {
+      wasmHash: await hashWasm(input.wasmPath),
+      buildFeatures: input.buildFeatures,
+    };
     await writeFile(buildStampPath(input.wasmPath), `${JSON.stringify(stamp, null, 2)}\n`, "utf8");
   } catch {
     // Without a stamp, deploy only loses the buildFeatures comparison.

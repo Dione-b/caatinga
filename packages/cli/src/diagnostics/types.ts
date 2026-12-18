@@ -21,7 +21,7 @@ export function printDiagnostic(diagnostic: Diagnostic): void {
   logger.check(status, `${diagnostic.label}${suffix}`);
 
   for (const warning of warnings) {
-    logger.check("warn", `  ${warning.code}: ${warning.message}`);
+    logger.check("warn", `${warning.code}: ${warning.message}`, 2);
   }
 }
 

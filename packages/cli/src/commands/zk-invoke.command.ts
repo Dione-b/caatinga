@@ -107,6 +107,7 @@ export function registerZkInvokeCommand(program: Command): void {
             vkPath: artifacts.verificationKey,
             publicSignalsPath: artifacts.publicSignals,
             embedVk: Boolean(options.embedVk),
+            circuitName: name,
             config,
           });
 

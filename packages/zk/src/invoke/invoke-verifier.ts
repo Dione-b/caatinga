@@ -21,6 +21,11 @@ export type InvokeVerifierOptions = {
   vkPath: string;
   publicSignalsPath: string;
   embedVk: boolean;
+  /**
+   * Circuit the proof belongs to, named in the hint when an input is missing.
+   * Defaults to the proof's directory name (`.artifacts/zk/<circuit>/proof.json`).
+   */
+  circuitName?: string;
   cwd?: string;
   config?: CaatingaConfig;
 };
@@ -39,8 +44,7 @@ export async function invokeVerifier(
   const cwd = options.cwd ?? process.cwd();
   const proofPath = path.resolve(cwd, options.proofPath);
   await assertInvokeInputs({
-    // ZK artifacts live in `.artifacts/zk/<circuit>/`, so the proof's directory names the circuit.
-    circuitName: path.basename(path.dirname(proofPath)),
+    circuitName: options.circuitName ?? path.basename(path.dirname(proofPath)),
     proofPath,
     publicSignalsPath: path.resolve(cwd, options.publicSignalsPath),
     verificationKeyPath: path.resolve(cwd, options.vkPath),

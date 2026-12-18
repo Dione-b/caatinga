@@ -183,4 +183,23 @@ describe("invokeVerifier", () => {
     );
     expect(error.hint).toBe("Run `ctg zk prove main` first.");
   });
+
+  it("names the given circuit when the proof lives outside its artifacts directory", async () => {
+    const error = await captureError(async () => {
+      await invokeVerifier({
+        verifierContract: "verifier",
+        network: "testnet",
+        sourceAccount: "alice",
+        proofPath: "proofs/proof.json",
+        vkPath: "proofs/verification_key.json",
+        publicSignalsPath: "proofs/public.json",
+        embedVk: true,
+        circuitName: "main",
+        cwd,
+      });
+    });
+
+    expect(error.code).toBe(CaatingaErrorCode.ARTIFACT_NOT_FOUND);
+    expect(error.hint).toBe("Run `ctg zk prove main` first.");
+  });
 });
