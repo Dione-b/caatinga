@@ -14,11 +14,28 @@ export type StaleWasmWarning = {
   message: string;
 };
 
+/**
+ * A contract that was not redeployed in this run and whose recorded constructor args still
+ * hold the ID a redeployed contract had before (#441).
+ */
+export type StaleDependent = {
+  /** The contract left pointing at the old ID. */
+  contract: string;
+  /** The `deployArgs` key that holds it. */
+  arg: string;
+  /** The contract that was redeployed. */
+  dependency: string;
+  previousContractId: string;
+  contractId: string;
+};
+
 export type DeployContractGraphResult = {
   network: ResolvedNetwork;
-  deployedContracts: Array<{ name: string; contractId: string }>;
+  /** `previousContractId` is set when the deploy replaced an already recorded contract ID. */
+  deployedContracts: Array<{ name: string; contractId: string; previousContractId?: string }>;
   skippedContracts: SkippedContract[];
   staleWasmWarnings: StaleWasmWarning[];
+  staleDependents: StaleDependent[];
 };
 
 export async function deployContractGraph(options: {
@@ -42,7 +59,7 @@ export async function deployContractGraph(options: {
     selectedContract: options.contractName,
     includeDependencies: options.includeDependencies,
   });
-  const deployedContracts: Array<{ name: string; contractId: string }> = [];
+  const deployedContracts: DeployContractGraphResult["deployedContracts"] = [];
   const skippedContracts: SkippedContract[] = [];
   const staleWasmWarnings: StaleWasmWarning[] = [];
   const staleWarningByCrate = new Map<
@@ -127,7 +144,15 @@ export async function deployContractGraph(options: {
     if (result.skipped) {
       skippedContracts.push(toSkippedContract(contractName, result.contractId, network.name));
     } else {
-      deployedContracts.push({ name: contractName, contractId: result.contractId });
+      const previousContractId =
+        existing?.contractId && existing.contractId !== result.contractId
+          ? existing.contractId
+          : undefined;
+      deployedContracts.push({
+        name: contractName,
+        contractId: result.contractId,
+        ...(previousContractId && { previousContractId }),
+      });
     }
   }
 
@@ -136,5 +161,46 @@ export async function deployContractGraph(options: {
     deployedContracts,
     skippedContracts,
     staleWasmWarnings,
+    staleDependents: await findStaleDependents(cwd, network.name, deployedContracts),
   };
+}
+
+/**
+ * Constructor args are fixed when a contract is created, so a contract deployed earlier keeps
+ * the ID a dependency had at that time. Lists those left behind by this run's redeploys.
+ */
+async function findStaleDependents(
+  cwd: string,
+  networkName: string,
+  deployedContracts: DeployContractGraphResult["deployedContracts"]
+): Promise<StaleDependent[]> {
+  const replaced = deployedContracts.filter((contract) => contract.previousContractId);
+  if (replaced.length === 0) {
+    return [];
+  }
+
+  const redeployed = new Set(deployedContracts.map((contract) => contract.name));
+  const recorded = (await readArtifacts(cwd)).networks[networkName]?.contracts ?? {};
+  const stale: StaleDependent[] = [];
+
+  for (const [contract, artifact] of Object.entries(recorded)) {
+    if (redeployed.has(contract)) {
+      continue;
+    }
+    for (const [arg, value] of Object.entries(artifact.resolvedDeployArgs ?? {})) {
+      for (const dependency of replaced) {
+        if (typeof value === "string" && value.includes(dependency.previousContractId as string)) {
+          stale.push({
+            contract,
+            arg,
+            dependency: dependency.name,
+            previousContractId: dependency.previousContractId as string,
+            contractId: dependency.contractId,
+          });
+        }
+      }
+    }
+  }
+
+  return stale;
 }

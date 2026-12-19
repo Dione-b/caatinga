@@ -18,7 +18,12 @@ import { printBufferDependencyNotice } from "../utils/buffer-dependency-notice.j
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
 import { resolveDeployedTargetDetails } from "../utils/mainnet-target-details.js";
-import { hasPostDeployHooks, printWireRecovery } from "../utils/post-deploy-hooks.js";
+import {
+  hasPostDeployHooks,
+  printSkippedHooksNotice,
+  printStaleDependentsNotice,
+  printWireRecovery,
+} from "../utils/post-deploy-hooks.js";
 import {
   assertProtocolForZkVerifiers,
   assertZkVerifierDeployAllowed,
@@ -192,6 +197,11 @@ export function registerDeployCommand(program: Command): void {
           logger.info("Artifacts updated: caatinga.artifacts.json");
 
           const isFullDeploy = !contractName;
+
+          printStaleDependentsNotice(result, options.source);
+          if (!isFullDeploy && options.wire !== false) {
+            printSkippedHooksNotice(config, result, options.source);
+          }
 
           if (isFullDeploy && options.wire !== false && hasPostDeployHooks(config)) {
             try {

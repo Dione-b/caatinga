@@ -124,6 +124,8 @@ After a successful deploy:
 
 - **Auto-generates TypeScript bindings** (skip with `--no-generate`). Generation failure does not fail deploy — recovery: `npx ctg generate --network <network>`
 - Full graph deploy also runs `postDeploy` wiring (`ctg wire`) and `sync-env` when configured (skip with `--no-wire` / `--no-sync-env`)
+- `ctg deploy <contract>` does not run hooks. It lists the hooks that touch the deployed contract and prints the `ctg wire --only <contract>` command that runs them
+- When a redeploy gives a contract a new ID, deploy warns about every contract not redeployed in the same run whose recorded constructor args still hold the old ID. Constructor args are fixed at deploy: update the reference through a setter hook, or redeploy that contract
 
 Use `deploy --upgrade` (alias for `--force` with upgrade history reason) when you want a **new
 contract instance** and artifact history keyed by prior `contractId`. For admin-gated in-place WASM
@@ -194,7 +196,7 @@ for confirmation unless `-y` is passed.
 Upgrades `caatinga.artifacts.json` to the current schema version in place (no-op when it is
 already current). See [Artifacts versioning](./artifacts-versioning.md).
 
-## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position>] [-y]`
+## `ctg wire [--network testnet] --source <identity> [--from <contract.method|position> | --only <contract>] [-y]`
 
 By default, runs every `postDeploy` and `postDeployRead` hook from `caatinga.config.ts` in order. Each hook
 calls a deployed contract method with resolved placeholders (`${contracts.*.contractId}`,
@@ -224,6 +226,11 @@ with its position.
 When a hook fails during `ctg deploy`, the contracts stay recorded in `caatinga.artifacts.json`
 and the command exits with code `1`, so scripts and CI do not treat a half-wired deployment as
 a success. Frontend env sync and bindings generation still run for the deployed contracts.
+
+`--only <contract>` runs a subset: the hooks that call that contract, and the hooks whose
+args or `expect` reference `${contracts.<contract>.…}`. Use it after deploying or redeploying
+one contract, since `ctg deploy <contract>` does not run hooks. It cannot be combined with
+`--from`, and it fails with `CAATINGA_CONTRACT_NOT_FOUND` for a name that is not in the config.
 
 If an invoke succeeds and its `expect` check fails, verify the on-chain state and investigate
 why the check failed. Resume only after confirming that the intended write was applied and the

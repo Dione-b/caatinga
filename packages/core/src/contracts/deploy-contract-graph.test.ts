@@ -232,6 +232,78 @@ describe("deployContractGraph", () => {
     ]);
   });
 
+  it("should_report_dependents_left_on_the_previous_id_of_a_redeployed_contract", async () => {
+    const oldToken = "C".padEnd(56, "A");
+    const newToken = "C".padEnd(56, "B");
+    const contracts: Record<
+      string,
+      { contractId: string; resolvedDeployArgs?: Record<string, string | number | boolean> }
+    > = {
+      token: { contractId: oldToken },
+      marketplace: {
+        contractId: "C".padEnd(56, "M"),
+        resolvedDeployArgs: { tokenContractId: oldToken, fee: 30 },
+      },
+    };
+    readArtifactsMock.mockImplementation(async () => ({
+      project: "marketplace-app",
+      version: 1 as const,
+      networks: { testnet: { contracts, dependencyGraph: {} } },
+    }));
+    deployContractMock.mockImplementation(async (opts: { contractName: string }) => {
+      contracts[opts.contractName] = { contractId: newToken };
+      return { contractId: newToken, contract: { name: opts.contractName } };
+    });
+
+    const result = await deployContractGraph({
+      config,
+      contractName: "token",
+      networkName: "testnet",
+      source: "alice",
+      cwd: "/tmp/app",
+      includeDependencies: true,
+      force: true,
+    });
+
+    expect(result.deployedContracts).toEqual([
+      { name: "token", contractId: newToken, previousContractId: oldToken },
+    ]);
+    expect(result.staleDependents).toEqual([
+      {
+        contract: "marketplace",
+        arg: "tokenContractId",
+        dependency: "token",
+        previousContractId: oldToken,
+        contractId: newToken,
+      },
+    ]);
+  });
+
+  it("should_report_no_stale_dependents_on_a_first_deploy", async () => {
+    const contracts: Record<string, { contractId: string }> = {};
+    readArtifactsMock.mockImplementation(async () => ({
+      project: "marketplace-app",
+      version: 1 as const,
+      networks: { testnet: { contracts, dependencyGraph: {} } },
+    }));
+    deployContractMock.mockImplementation(async (opts: { contractName: string }) => {
+      contracts[opts.contractName] = { contractId: "C".padEnd(56, "A") };
+      return { contractId: "C".padEnd(56, "A"), contract: { name: opts.contractName } };
+    });
+
+    const result = await deployContractGraph({
+      config,
+      networkName: "testnet",
+      source: "alice",
+      cwd: "/tmp/app",
+      includeDependencies: true,
+      force: false,
+    });
+
+    expect(result.staleDependents).toEqual([]);
+    expect(result.deployedContracts.every((c) => c.previousContractId === undefined)).toBe(true);
+  });
+
   it("should_report_skipped_contracts_when_artifact_already_has_contract_id", async () => {
     const existingId = "C".padEnd(56, "X");
     readArtifactsMock.mockResolvedValue({

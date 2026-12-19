@@ -1,4 +1,9 @@
-import { getFailedPostDeployHook, type CaatingaConfig } from "@caatinga/core";
+import {
+  getFailedPostDeployHook,
+  listPostDeployHooksFor,
+  type CaatingaConfig,
+  type DeployContractGraphResult,
+} from "@caatinga/core";
 import { logger } from "./logger.js";
 import { npxCli } from "./cli-name.js";
 
@@ -50,4 +55,58 @@ export function printWireRecovery(
 
   logger.info("Recover with:");
   logger.info(`  ${wire(failed?.position)}`);
+}
+
+/**
+ * After a deploy that named its contracts, `postDeploy` does not run. Says which hooks touch
+ * the contracts that were just deployed and how to run only those (#441).
+ */
+export function printSkippedHooksNotice(
+  config: CaatingaConfig,
+  result: Pick<DeployContractGraphResult, "deployedContracts" | "network">,
+  source: string
+): void {
+  for (const contract of result.deployedContracts) {
+    const hooks = listPostDeployHooksFor(config, contract.name);
+    if (hooks.length === 0) {
+      continue;
+    }
+    logger.info("");
+    logger.warn(
+      `Post-deploy hooks did not run for "${contract.name}" (they only run on a full deploy): ${hooks
+        .map((hook) => `${hook.contract}.${hook.method}`)
+        .join(", ")}.`
+    );
+    logger.warn(
+      `  Run them with: ${npxCli(
+        `wire --network ${result.network.name} --source ${source} --only ${contract.name}`
+      )}`
+    );
+  }
+}
+
+/**
+ * Constructor args are fixed at deploy, so contracts deployed earlier still hold the ID a
+ * redeployed dependency had before. Lists them with the two ways out (#441).
+ */
+export function printStaleDependentsNotice(
+  result: Pick<DeployContractGraphResult, "staleDependents" | "network">,
+  source: string
+): void {
+  for (const stale of result.staleDependents) {
+    logger.info("");
+    logger.warn(
+      `"${stale.contract}" still holds the previous "${stale.dependency}" contract ID in its deploy arg "${stale.arg}" (${stale.previousContractId}); "${stale.dependency}" is now ${stale.contractId}.`
+    );
+    logger.warn(
+      `  If "${stale.contract}" has a setter for it, run its hook: ${npxCli(
+        `wire --network ${result.network.name} --source ${source} --only ${stale.dependency}`
+      )}`
+    );
+    logger.warn(
+      `  Otherwise redeploy it: ${npxCli(
+        `deploy ${stale.contract} --network ${result.network.name} --source ${source} --force`
+      )}`
+    );
+  }
 }
