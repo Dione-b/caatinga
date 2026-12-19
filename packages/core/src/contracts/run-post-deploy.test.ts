@@ -343,7 +343,11 @@ describe("runPostDeployHooks", () => {
       });
 
       const [, stellarArgs] = invokeCalls()[0];
-      expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual(["price", "--asset", "native"]);
+      expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual([
+        "price",
+        "--asset",
+        "native",
+      ]);
       expect(runCommand.mock.calls.some(([, args]) => args[0] === "keys")).toBe(false);
     }
   );
@@ -363,7 +367,11 @@ describe("runPostDeployHooks", () => {
     });
 
     const [, stellarArgs] = invokeCalls()[0];
-    expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual(["price", "--asset", "native"]);
+    expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual([
+      "price",
+      "--asset",
+      "native",
+    ]);
   });
 
   it("should_pass_when_expect_matches_invoke_output", async () => {
