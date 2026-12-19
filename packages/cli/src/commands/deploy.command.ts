@@ -218,6 +218,9 @@ export function registerDeployCommand(program: Command): void {
               }
               logger.info("");
               printWireRecovery(error, config, result.network.name, options.source);
+              // The contracts are recorded, but the system is half-wired: scripts and CI must
+              // see a failure. Env sync and bindings below still run for the deployed contracts.
+              process.exitCode = 1;
             }
           }
 
