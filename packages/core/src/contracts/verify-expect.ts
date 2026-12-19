@@ -38,13 +38,31 @@ function tryParseJson(value: string): unknown | undefined {
   }
 }
 
+/**
+ * Stellar CLI prints a string-like return value (an `Address`, a `String`, a `Symbol`, a
+ * 128-bit integer) as a JSON string, quotes included. Returns the string it encodes, or
+ * `undefined` when the output is anything else (#446).
+ */
+function unquoteJsonString(actual: string): string | undefined {
+  if (actual.length < 2 || !actual.startsWith('"') || !actual.endsWith('"')) {
+    return undefined;
+  }
+  const parsed = tryParseJson(actual);
+  return typeof parsed === "string" ? parsed : undefined;
+}
+
+/** Exact match against the raw output, or against the string a JSON-quoted output encodes. */
+function equalsOutput(actual: string, expected: string): boolean {
+  return actual === expected || unquoteJsonString(actual) === expected;
+}
+
 function evaluateMatcher(actual: string, spec: Exclude<ExpectSpec, string>): VerifyExpectOutcome {
   const matcher = spec.matcher;
 
   switch (matcher) {
     case "equals": {
       const expected = String(spec.value ?? "").trim();
-      if (actual !== expected) {
+      if (!equalsOutput(actual, expected)) {
         return {
           ok: false,
           actual,
@@ -148,7 +166,8 @@ function evaluateMatcher(actual: string, spec: Exclude<ExpectSpec, string>): Ver
           'Use expect: { matcher: "matches", value: "^G[A-Z2-7]{55}$" }.'
         );
       }
-      if (!regex.test(actual)) {
+      const unquoted = unquoteJsonString(actual);
+      if (!regex.test(actual) && !(unquoted !== undefined && regex.test(unquoted))) {
         return {
           ok: false,
           actual,
@@ -193,7 +212,7 @@ export function verifyExpect(actualRaw: string, spec: ExpectSpec): VerifyExpectO
 
   if (typeof spec === "string") {
     const expected = spec.trim();
-    if (actual !== expected) {
+    if (!equalsOutput(actual, expected)) {
       return {
         ok: false,
         actual,
