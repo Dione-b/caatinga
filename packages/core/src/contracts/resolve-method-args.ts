@@ -98,6 +98,24 @@ export async function resolveMethodArgs(
   return resolved;
 }
 
+/**
+ * Read hooks used to run alias resolution twice, so configs written for those versions escape
+ * a value with two backslashes. Strips the one that is left after a single resolution pass, so
+ * such configs keep sending the same value (#438).
+ */
+export function stripLegacyDoubleEscape(
+  args: Record<string, DeployArgValue>
+): Record<string, DeployArgValue> {
+  const stripped: Record<string, DeployArgValue> = {};
+  for (const [key, value] of Object.entries(args)) {
+    stripped[key] =
+      typeof value === "string" && value.startsWith(LITERAL_ESCAPE_PREFIX)
+        ? unescapeLiteral(value)
+        : value;
+  }
+  return stripped;
+}
+
 export function parseNamedCliArgs(args: readonly string[]): Record<string, string> {
   const named: Record<string, string> = {};
 

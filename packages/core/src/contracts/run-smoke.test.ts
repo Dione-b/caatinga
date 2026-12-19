@@ -81,4 +81,48 @@ describe("runSmokeReads", () => {
       { contract: "registry", method: "address", result: output || undefined, passed },
     ]);
   });
+
+  it("passes already-resolved args to readContract without a second alias pass", async () => {
+    vi.mocked(readArtifacts).mockResolvedValue(artifacts);
+    vi.mocked(readContract).mockResolvedValue({
+      target: { contractName: "registry", method: "price" },
+      network: { name: "testnet", config: config.networks.testnet, origin: "config" },
+      result: "1",
+    });
+
+    await runSmokeReads({
+      config: {
+        ...config,
+        smoke: { reads: [{ contract: "registry", method: "price", args: { asset: "\\XLM" } }] },
+      },
+      source: "alice",
+    });
+
+    expect(vi.mocked(readContract)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ args: ["--asset", "XLM"], resolveAliases: false })
+    );
+  });
+
+  it("keeps accepting the legacy double escape in a smoke read", async () => {
+    vi.mocked(readArtifacts).mockResolvedValue(artifacts);
+    vi.mocked(readContract).mockResolvedValue({
+      target: { contractName: "registry", method: "price" },
+      network: { name: "testnet", config: config.networks.testnet, origin: "config" },
+      result: "1",
+    });
+
+    await runSmokeReads({
+      config: {
+        ...config,
+        smoke: {
+          reads: [{ contract: "registry", method: "price", args: { asset: "\\\\XLM" } }],
+        },
+      },
+      source: "alice",
+    });
+
+    expect(vi.mocked(readContract)).toHaveBeenLastCalledWith(
+      expect.objectContaining({ args: ["--asset", "XLM"] })
+    );
+  });
 });

@@ -11,7 +11,7 @@ import { parseSubmittedTransaction } from "../stellar-cli/parse-submitted-transa
 import { formatNamedCliArgs } from "./format-cli-args.js";
 import { readContract } from "./read-contract.js";
 import { resolveDeployArgs } from "./resolve-deploy-args.js";
-import { resolveMethodArgs } from "./resolve-method-args.js";
+import { resolveMethodArgs, stripLegacyDoubleEscape } from "./resolve-method-args.js";
 import { assertSafeSourceAccount } from "./source-account.js";
 import { assertExpect } from "./verify-expect.js";
 import { resolvePlaceholders } from "./placeholder-engine.js";
@@ -324,7 +324,10 @@ export async function runPostDeployHooks(
       const readResult = await readContract({
         config: options.config,
         target: `${hook.contract}.${hook.method}`,
-        args: namedArgs,
+        args: formatNamedCliArgs(stripLegacyDoubleEscape(methodArgs)),
+        // Already resolved above. A second pass would look up a value whose backslash escape
+        // was just stripped as an identity alias (#438).
+        resolveAliases: false,
         networkName: network.name,
         source: hookSource,
         cwd,
