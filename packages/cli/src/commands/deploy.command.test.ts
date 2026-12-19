@@ -135,6 +135,31 @@ describe("deploy command", () => {
     }
   });
 
+  it("warns when bindings generation added buffer to package.json", async () => {
+    generateBindingsGraphMock.mockResolvedValue({
+      ...generateResult,
+      results: [
+        {
+          ...generateResult.results[0],
+          bufferDependency: { packageJsonPath: "/nonexistent-app/package.json", added: true },
+        },
+      ],
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      await createDeployProgram().parseAsync(["node", "caatinga", "deploy", "--source", "alice"]);
+
+      const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
+      expect(warnOutput).toContain('Set "buffer" to ^6 in /nonexistent-app/package.json');
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
+    }
+  });
+
   it("keeps deploy successful when bindings generation fails", async () => {
     generateBindingsGraphMock.mockRejectedValue(
       new CaatingaError(

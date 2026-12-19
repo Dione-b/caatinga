@@ -10,6 +10,7 @@ import {
   CaatingaErrorCode,
 } from "@caatinga/core";
 import { runCliAction } from "../utils/errors.js";
+import { printBufferDependencyNotice } from "../utils/buffer-dependency-notice.js";
 import { logger } from "../utils/logger.js";
 import { npxCli } from "../utils/cli-name.js";
 
@@ -96,16 +97,7 @@ export function registerGenerateCommand(program: Command): void {
               );
             }
           }
-          const addedBuffer = results.find((result) => result.bufferDependency?.added);
-          if (addedBuffer?.bufferDependency) {
-            logger.info("");
-            logger.info(
-              `Set "buffer" to ^6 in ${addedBuffer.bufferDependency.packageJsonPath} (backs the Buffer polyfill in the bindings).`
-            );
-            logger.info(
-              "Run your package manager's install (e.g. npm install) before npm run dev."
-            );
-          }
+          await printBufferDependencyNotice(results);
 
           logger.info("");
           logger.info("Next: import bindings from the import path above, then run npm run dev");

@@ -10,6 +10,7 @@ import {
 } from "@caatinga/core";
 import { npxCli } from "../utils/cli-name.js";
 import { runCliAction } from "../utils/errors.js";
+import { printBufferDependencyNotice } from "../utils/buffer-dependency-notice.js";
 import { logger } from "../utils/logger.js";
 
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
@@ -134,6 +135,7 @@ export function registerUpgradeCommand(program: Command): void {
               for (const binding of generated.results) {
                 logger.info(`  ${binding.contractName} → ${binding.importPath}`);
               }
+              await printBufferDependencyNotice(generated.results);
             } catch (error) {
               const caatingaError = toCaatingaError(error);
               logger.warn("Upgrade succeeded, but bindings generation failed.");
