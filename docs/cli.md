@@ -262,6 +262,12 @@ resets its state to `missing`.
 After generation, Caatinga patches each binding package's `package.json` so bundlers (Vite) resolve
 `./src/index.ts` directly — you do not need to run `tsc` inside the generated subpackage.
 
+Generated bindings import `buffer`. When the frontend `package.json` does not declare it,
+generation (from `ctg generate`, `ctg deploy` or `ctg upgrade --generate`) adds
+`"buffer": "^6.0.3"` and prints a warning with the command that updates your lockfile, for
+example `npm install --package-lock-only` or `pnpm install --lockfile-only`. Run it and commit
+both files; otherwise a frozen install such as `npm ci` fails in CI.
+
 Pass `--strict-network` to fail when the selected network has no block in `caatinga.artifacts.json`.
 
 ## `ctg status [--network <name>] [--json] [--strict]`

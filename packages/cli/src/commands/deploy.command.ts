@@ -14,6 +14,7 @@ import {
 } from "@caatinga/core";
 import { npxCli } from "../utils/cli-name.js";
 import { runCliAction } from "../utils/errors.js";
+import { printBufferDependencyNotice } from "../utils/buffer-dependency-notice.js";
 import { logger } from "../utils/logger.js";
 import { confirmMainnetOperation } from "../utils/mainnet-guardrails.js";
 import { resolveDeployedTargetDetails } from "../utils/mainnet-target-details.js";
@@ -284,6 +285,7 @@ export function registerDeployCommand(program: Command): void {
             for (const binding of generated.results) {
               logger.info(`  ${binding.contractName} → ${binding.importPath}`);
             }
+            await printBufferDependencyNotice(generated.results);
             logger.info("");
             logger.info("Next:");
             logger.info("  npm run dev");
