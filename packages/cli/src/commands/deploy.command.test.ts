@@ -286,6 +286,7 @@ describe("deploy command", () => {
         const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
         const logOutput = logSpy.mock.calls.map((call) => call[0]).join("\n");
         expect(warnOutput).toContain("Deploy succeeded, but post-deploy wiring failed.");
+        expect(process.exitCode).toBe(1);
         expect(logOutput).toContain(expected);
         if (unconfirmedTransactionHash) {
           expect(warnOutput).toContain(`signed transaction ${unconfirmedTransactionHash}`);

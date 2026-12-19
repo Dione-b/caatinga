@@ -220,6 +220,10 @@ when hooks are configured.
 When the failed hook can be retried, `ctg wire` and `ctg deploy` print a recovery command
 with its position.
 
+When a hook fails during `ctg deploy`, the contracts stay recorded in `caatinga.artifacts.json`
+and the command exits with code `1`, so scripts and CI do not treat a half-wired deployment as
+a success. Frontend env sync and bindings generation still run for the deployed contracts.
+
 If an invoke succeeds and its `expect` check fails, verify the on-chain state and investigate
 why the check failed. Resume only after confirming that the intended write was applied and the
 state is suitable for the remaining hooks. The CLI prints the command for the next hook, or
