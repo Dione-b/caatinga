@@ -676,6 +676,67 @@ describe("deployContract", () => {
     );
   });
 
+  it.each(["test.rs", "tests.rs", "pool_test.rs", "tests/vault.rs", "test/mod.rs"])(
+    "should_not_return_stale_wasm_warning_when_only_%s_is_newer_than_wasm",
+    async (testFile) => {
+      tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-deploy-stale-tests-"));
+      const srcDir = path.join(tmpDir, "contracts", "counter", "src");
+      const wasmPath = path.join(tmpDir, "rel", "counter.wasm");
+      const testPath = path.join(srcDir, testFile);
+      await mkdir(path.dirname(testPath), { recursive: true });
+      await mkdir(path.dirname(wasmPath), { recursive: true });
+      await writeFile(wasmPath, Buffer.from("wasm-bytes"), "utf8");
+      await writeFile(path.join(srcDir, "lib.rs"), "pub fn increment() {}", "utf8");
+      await writeFile(testPath, "#[test] fn works() {}", "utf8");
+
+      const older = new Date("2019-01-01T00:00:00.000Z");
+      const wasmMtime = new Date("2020-01-01T00:00:00.000Z");
+      const newer = new Date("2026-05-18T00:00:00.000Z");
+      await utimes(path.join(srcDir, "lib.rs"), older, older);
+      await utimes(wasmPath, wasmMtime, wasmMtime);
+      await utimes(testPath, newer, newer);
+      await writeArtifacts(createInitialArtifacts("app"), tmpDir);
+
+      const result = await deployContract({
+        config: baseConfig,
+        contractName: "counter",
+        networkName: "testnet",
+        source: "alice",
+        cwd: tmpDir,
+      });
+
+      expect(result.staleWasmWarning).toBeUndefined();
+    }
+  );
+
+  it("should_still_warn_when_a_non_test_module_next_to_test_files_is_newer", async () => {
+    tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-deploy-stale-mixed-"));
+    const srcDir = path.join(tmpDir, "contracts", "counter", "src");
+    const wasmPath = path.join(tmpDir, "rel", "counter.wasm");
+    await mkdir(srcDir, { recursive: true });
+    await mkdir(path.dirname(wasmPath), { recursive: true });
+    await writeFile(wasmPath, Buffer.from("wasm-bytes"), "utf8");
+    await writeFile(path.join(srcDir, "test.rs"), "#[test] fn works() {}", "utf8");
+    await writeFile(path.join(srcDir, "testutils.rs"), "pub fn helper() {}", "utf8");
+
+    const wasmMtime = new Date("2020-01-01T00:00:00.000Z");
+    const newer = new Date("2026-05-18T00:00:00.000Z");
+    await utimes(wasmPath, wasmMtime, wasmMtime);
+    await utimes(path.join(srcDir, "test.rs"), newer, newer);
+    await utimes(path.join(srcDir, "testutils.rs"), newer, newer);
+    await writeArtifacts(createInitialArtifacts("app"), tmpDir);
+
+    const result = await deployContract({
+      config: baseConfig,
+      contractName: "counter",
+      networkName: "testnet",
+      source: "alice",
+      cwd: tmpDir,
+    });
+
+    expect(result.staleWasmWarning).toMatch(/may be stale/i);
+  });
+
   it("should_not_return_stale_wasm_warning_when_checkStaleWasm_is_false", async () => {
     tmpDir = await mkdtemp(path.join(os.tmpdir(), "caatinga-deploy-no-stale-"));
     const contractDir = path.join(tmpDir, "contracts", "counter");

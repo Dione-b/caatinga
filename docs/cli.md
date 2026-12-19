@@ -116,6 +116,7 @@ Behavior:
 - `--verify-deps` confirms each dependency's contract ID exists on-chain before resolving deploy args
 - Without `--force`, an existing `contractId` prints `[skipped]` and does not call Stellar CLI
 - Before deploy, Caatinga warns if sources look newer than the WASM, or if `buildFeatures` changed since the last `ctg build` (skip with `--no-stale-check`)
+- Test-only files under `src/` (`test.rs`, `tests.rs`, `*_test.rs`, `*_tests.rs`, `test/`, `tests/`) do not count as newer sources, and entries that share a crate and a WASM get one stale-WASM warning
 - `--dry-run` estimates the deploy fee without submitting (same as `ctg estimate deploy`; uses the first configured contract when `contract` is omitted)
 - On mainnet, deploy asks for interactive confirmation; `-y, --yes` skips the prompt (for CI)
 
