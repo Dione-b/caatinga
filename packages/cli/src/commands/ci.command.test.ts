@@ -52,13 +52,43 @@ describe("ctg ci run", () => {
     await run(["--source", "deployer"]);
 
     expect(execaMock.mock.calls.map(([file, args]) => [file, args])).toEqual([
-      [process.execPath, [process.argv[1], "doctor", "--network", "testnet"]],
+      [
+        process.execPath,
+        [process.argv[1], "doctor", "--network", "testnet", "--source", "deployer"],
+      ],
       [
         process.execPath,
         [process.argv[1], "smoke", "--network", "testnet", "--source", "deployer"],
       ],
     ]);
     expect(process.exitCode).toBeUndefined();
+  });
+
+  it("should_not_pass_source_to_any_step_when_it_is_omitted", async () => {
+    exitCodes(0, 0);
+
+    await run();
+
+    expect(execaMock.mock.calls.map(([, args]) => args)).toEqual([
+      [process.argv[1], "doctor", "--network", "testnet"],
+      [process.argv[1], "smoke", "--network", "testnet"],
+    ]);
+  });
+
+  it("should_pass_source_to_doctor_when_smoke_is_skipped", async () => {
+    exitCodes(0);
+
+    await run(["--skip-smoke", "--source", "deployer", "--strict"]);
+
+    expect(execaMock.mock.calls[0]?.[1]).toEqual([
+      process.argv[1],
+      "doctor",
+      "--network",
+      "testnet",
+      "--source",
+      "deployer",
+      "--strict",
+    ]);
   });
 
   it("should_stop_and_propagate_a_doctor_failure_without_retrying", async () => {

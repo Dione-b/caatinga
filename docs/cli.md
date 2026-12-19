@@ -292,8 +292,10 @@ Orchestrates the recommended pipeline: `pnpm test` → `ctg build` → `ctg depl
 ## `ctg ci run [--network testnet] [--source alice] [--strict] [--skip-smoke]`
 
 CI helper: runs `ctg doctor` then `ctg smoke`. Intended for GitHub Actions after
-restoring Stellar CLI identity secrets. `--strict` is forwarded to `doctor` only (enables
-`--strict-env` and `--strict-bindings`); it does not run `status --strict`.
+restoring Stellar CLI identity secrets. `--source` is forwarded to both steps: `doctor`
+checks that the identity resolves and `smoke` reads with it. `--strict` is forwarded to
+`doctor` only (enables `--strict-env` and `--strict-bindings`); it does not run
+`status --strict`.
 
 ## `ctg identity export [--path <dir>]`
 
