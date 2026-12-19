@@ -380,6 +380,12 @@ npx ctg read counter.get --network testnet --expect '{"matcher":"reachable"}'
 npx ctg read token.list --network testnet --expect '{"matcher":"isArray"}' --summary
 ```
 
+Stellar CLI prints an `Address`, `String`, `Symbol` or 128-bit integer return value as a JSON
+string, with the quotes (`"CAZP…"`). A plain string, `equals` and `matches` compare against the
+raw stdout first and then against the value inside those quotes, so
+`expect: "${contracts.vault.contractId}"` matches an address read. `contains` and the length
+matchers see the raw stdout.
+
 Full schema and config examples: [Config — postDeploy and smoke](./config.md#example-postdeploy-postdeployread-and-smoke).
 
 ## ZK commands

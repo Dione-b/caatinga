@@ -17,6 +17,45 @@ describe("verifyExpect", () => {
     }
   });
 
+  const contractId = "CAZPJCMJY7Z76R47L5TPQHL3J4MSMTYFRFTRYKIZDOPMBCPO3OWXGLCJ";
+
+  it("should_pass_string_equals_when_output_is_the_json_quoted_value", () => {
+    expect(verifyExpect(`"${contractId}"\n`, contractId)).toEqual({
+      ok: true,
+      actual: `"${contractId}"`,
+    });
+    expect(verifyExpect('"0"', "0").ok).toBe(true);
+  });
+
+  it("should_pass_equals_matcher_when_output_is_the_json_quoted_value", () => {
+    expect(verifyExpect(`"${contractId}"`, { matcher: "equals", value: contractId }).ok).toBe(true);
+  });
+
+  it("should_keep_passing_when_the_expectation_itself_carries_the_quotes", () => {
+    expect(verifyExpect(`"${contractId}"`, `"${contractId}"`).ok).toBe(true);
+  });
+
+  it("should_fail_string_equals_when_the_quoted_value_differs", () => {
+    const other = "CCPT" + "A".repeat(52);
+    const result = verifyExpect(`"${other}"`, contractId);
+    expect(result.ok).toBe(false);
+    expect(verifyExpect(`"${contractId}"`, { matcher: "equals", value: other }).ok).toBe(false);
+  });
+
+  it("should_not_unquote_output_that_is_not_a_json_string", () => {
+    expect(verifyExpect('["a"]', "a").ok).toBe(false);
+    expect(verifyExpect('{"a":"b"}', "b").ok).toBe(false);
+    expect(verifyExpect('"a" "b"', 'a" "b').ok).toBe(false);
+    expect(verifyExpect("42", "42").ok).toBe(true);
+  });
+
+  it("should_pass_matches_against_the_value_inside_a_json_quoted_output", () => {
+    expect(
+      verifyExpect(`"${contractId}"`, { matcher: "matches", value: "^C[A-Z2-7]{55}$" }).ok
+    ).toBe(true);
+    expect(verifyExpect('"GABC"', { matcher: "matches", value: "^C[A-Z2-7]{55}$" }).ok).toBe(false);
+  });
+
   it("should_pass_reachable_for_non_empty_output", () => {
     expect(verifyExpect("anything", { matcher: "reachable" })).toEqual({
       ok: true,
