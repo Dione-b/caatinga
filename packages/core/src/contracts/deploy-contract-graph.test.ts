@@ -191,6 +191,47 @@ describe("deployContractGraph", () => {
     expect(deployContractMock).toHaveBeenCalledTimes(2);
   });
 
+  it("should_report_a_stale_wasm_warning_once_for_entries_sharing_a_crate", async () => {
+    const shared = { path: "./contracts/libreta", wasm: "./libreta.wasm", dependsOn: [] };
+    const sharedConfig: CaatingaConfig = {
+      ...config,
+      contracts: {
+        libreta: { ...shared, deployArgs: {} },
+        libreta_usdc: { ...shared, deployArgs: {} },
+        libreta_blend: { ...shared, deployArgs: {} },
+        token: config.contracts.token,
+      },
+    };
+    readArtifactsMock.mockImplementation(async () => ({
+      project: "marketplace-app",
+      version: 1 as const,
+      networks: { testnet: { contracts: {}, dependencyGraph: {} } },
+    }));
+    deployContractMock.mockImplementation(async (opts: { contractName: string }) => ({
+      contractId: "C".padEnd(56, "A"),
+      contract: { name: opts.contractName },
+      staleWasmWarning: `WASM for "${opts.contractName}" may be stale: sources are newer.`,
+    }));
+
+    const result = await deployContractGraph({
+      config: sharedConfig,
+      networkName: "testnet",
+      source: "alice",
+      cwd: "/tmp/app",
+      includeDependencies: true,
+      force: false,
+    });
+
+    expect(result.staleWasmWarnings).toEqual([
+      {
+        contract: "libreta",
+        message:
+          'WASM for "libreta" may be stale: sources are newer. Also applies to "libreta_usdc", "libreta_blend" (same crate).',
+      },
+      { contract: "token", message: 'WASM for "token" may be stale: sources are newer.' },
+    ]);
+  });
+
   it("should_report_skipped_contracts_when_artifact_already_has_contract_id", async () => {
     const existingId = "C".padEnd(56, "X");
     readArtifactsMock.mockResolvedValue({

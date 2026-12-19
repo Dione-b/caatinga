@@ -45,6 +45,10 @@ export async function deployContractGraph(options: {
   const deployedContracts: Array<{ name: string; contractId: string }> = [];
   const skippedContracts: SkippedContract[] = [];
   const staleWasmWarnings: StaleWasmWarning[] = [];
+  const staleWarningByCrate = new Map<
+    string,
+    { warning: StaleWasmWarning; firstMessage: string; others: string[] }
+  >();
 
   for (const contractName of order) {
     // Re-read per iteration on purpose: a dependency deployed earlier in this
@@ -97,10 +101,27 @@ export async function deployContractGraph(options: {
     });
 
     if (result.staleWasmWarning) {
-      staleWasmWarnings.push({
-        contract: contractName,
-        message: result.staleWasmWarning,
-      });
+      // Entries that share a crate and a WASM get the same warning: report it once and name
+      // the other entries, instead of one line per instance (#450).
+      const crateKey = [
+        contractConfig.path,
+        contractConfig.wasm,
+        result.staleWasmWarning.replace(`"${contractName}"`, '""'),
+      ].join("\n");
+      const reported = staleWarningByCrate.get(crateKey);
+      if (reported) {
+        reported.others.push(contractName);
+        const others = reported.others.map((name) => `"${name}"`).join(", ");
+        reported.warning.message = `${reported.firstMessage} Also applies to ${others} (same crate).`;
+      } else {
+        const warning = { contract: contractName, message: result.staleWasmWarning };
+        staleWasmWarnings.push(warning);
+        staleWarningByCrate.set(crateKey, {
+          warning,
+          firstMessage: result.staleWasmWarning,
+          others: [],
+        });
+      }
     }
 
     if (result.skipped) {

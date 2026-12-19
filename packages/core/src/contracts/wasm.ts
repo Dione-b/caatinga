@@ -182,6 +182,18 @@ export async function hashWasm(wasmPath: string): Promise<string> {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
+const TEST_ONLY_DIRECTORIES = new Set(["test", "tests"]);
+const TEST_ONLY_FILE_PATTERN = /^(?:tests?|.+_tests?)\.rs$/;
+
+/**
+ * Conventional homes of `#[cfg(test)]` code (`test.rs`, `tests.rs`, `*_test.rs`, `*_tests.rs`,
+ * `test/`, `tests/`). They are not compiled into the WASM, so editing them does not make it
+ * stale (#450).
+ */
+function isTestOnlySource(name: string, isDirectory: boolean): boolean {
+  return isDirectory ? TEST_ONLY_DIRECTORIES.has(name) : TEST_ONLY_FILE_PATTERN.test(name);
+}
+
 async function getNewestMtimeInDirectory(directory: string): Promise<number | undefined> {
   try {
     await access(directory);
@@ -195,6 +207,9 @@ async function getNewestMtimeInDirectory(directory: string): Promise<number | un
     const entries = await readdir(dir, { withFileTypes: true });
     for (const entry of entries) {
       const entryPath = path.join(dir, entry.name);
+      if (isTestOnlySource(entry.name, entry.isDirectory())) {
+        continue;
+      }
       if (entry.isDirectory()) {
         await walk(entryPath);
         continue;
@@ -211,7 +226,10 @@ async function getNewestMtimeInDirectory(directory: string): Promise<number | un
   return newest > 0 ? newest : undefined;
 }
 
-/** Best-effort: true when any file under `<contractPath>/src` is newer than the WASM. */
+/**
+ * Best-effort: true when a file under `<contractPath>/src` is newer than the WASM. Test-only
+ * files and directories are not counted.
+ */
 export async function isWasmOlderThanSources(input: {
   wasmPath: string;
   contractPath: string;
