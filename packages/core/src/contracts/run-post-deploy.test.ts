@@ -318,6 +318,54 @@ describe("runPostDeployHooks", () => {
     expect(invokeCalls()).toHaveLength(1);
   });
 
+  it.each(["invoke", "read"] as const)(
+    "should_resolve_an_escaped_arg_once_for_a_%s_hook",
+    async (kind) => {
+      runCommand.mockImplementation(async (command: string, args: string[]) => {
+        if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {
+          return { stdout: "1", stderr: "", all: "1" };
+        }
+        if (command === "stellar" && args[0] === "keys") {
+          throw new Error("unexpected identity alias lookup");
+        }
+        return { stdout: "stellar 23.0.0", stderr: "", all: "stellar 23.0.0" };
+      });
+
+      const hook = { contract: "coin", method: "price", args: { asset: "\\native" }, kind };
+      await runPostDeployHooks({
+        config:
+          kind === "read"
+            ? { ...config, postDeploy: [], postDeployRead: [hook] }
+            : { ...config, postDeploy: [hook] },
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+      });
+
+      const [, stellarArgs] = invokeCalls()[0];
+      expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual(["price", "--asset", "native"]);
+      expect(runCommand.mock.calls.some(([, args]) => args[0] === "keys")).toBe(false);
+    }
+  );
+
+  it("should_keep_accepting_the_legacy_double_escape_in_a_read_hook", async () => {
+    await runPostDeployHooks({
+      config: {
+        ...config,
+        postDeploy: [],
+        postDeployRead: [
+          { contract: "coin", method: "price", args: { asset: "\\\\native" }, kind: "read" },
+        ],
+      },
+      source: "alice",
+      cwd: tmpDir,
+      hookRetryDelaysMs: [0],
+    });
+
+    const [, stellarArgs] = invokeCalls()[0];
+    expect(stellarArgs.slice(stellarArgs.indexOf("--") + 1)).toEqual(["price", "--asset", "native"]);
+  });
+
   it("should_pass_when_expect_matches_invoke_output", async () => {
     runCommand.mockImplementation(async (command: string, args: string[]) => {
       if (command === "stellar" && args[0] === "contract" && args[1] === "invoke") {

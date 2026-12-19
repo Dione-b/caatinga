@@ -3,7 +3,7 @@ import { CaatingaError, CaatingaErrorCode } from "../errors/CaatingaError.js";
 import { resolveNetwork } from "../networks/resolve-network.js";
 import { readArtifacts } from "../artifacts/read-artifacts.js";
 import { resolveDeployArgs } from "./resolve-deploy-args.js";
-import { resolveMethodArgs } from "./resolve-method-args.js";
+import { resolveMethodArgs, stripLegacyDoubleEscape } from "./resolve-method-args.js";
 import { withFreshSmokeArgs } from "./smoke-args.js";
 import { readContract } from "./read-contract.js";
 import { assertExpect } from "./verify-expect.js";
@@ -109,7 +109,10 @@ export async function runSmokeReads(options: RunSmokeReadsOptions): Promise<Smok
     const readResult = await readContract({
       config: options.config,
       target: `${read.contract}.${read.method}`,
-      args: formatNamedCliArgs(methodArgs),
+      args: formatNamedCliArgs(stripLegacyDoubleEscape(methodArgs)),
+      // Already resolved above. A second pass would look up a value whose backslash escape
+      // was just stripped as an identity alias (#438).
+      resolveAliases: false,
       networkName: network.name,
       source: readSource,
       cwd,
