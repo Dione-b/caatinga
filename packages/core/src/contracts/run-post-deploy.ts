@@ -38,6 +38,19 @@ export type RunPostDeployHooksOptions = {
    * hook's 1-based position in run order (postDeploy first, then postDeployRead).
    */
   from?: string;
+  /**
+   * Run only the hooks that touch this contract: hooks that call it, and hooks whose args or
+   * `expect` reference `${contracts.<name>.…}`. Cannot be combined with `from`.
+   */
+  only?: string;
+};
+
+/** A configured hook with its 1-based position in run order. */
+export type PostDeployHookRef = {
+  contract: string;
+  method: string;
+  kind: "invoke" | "read";
+  position: number;
 };
 
 export type FailedPostDeployHook = {
@@ -155,6 +168,49 @@ export function assertPostDeployFrom(config: CaatingaConfig, from: string): void
   resolveFromIndex(collectHooks(config), from);
 }
 
+function hookReferencesContract(hook: PostDeployHook, contractName: string): boolean {
+  if (hook.contract === contractName) {
+    return true;
+  }
+  const placeholder = `\${contracts.${contractName}.`;
+  const expectValue = typeof hook.expect === "object" ? hook.expect.value : hook.expect;
+  return [...Object.values(hook.args ?? {}), expectValue].some(
+    (value) => typeof value === "string" && value.includes(placeholder)
+  );
+}
+
+function assertOnlyContract(config: CaatingaConfig, only: string): void {
+  if (!config.contracts[only]) {
+    throw new CaatingaError(
+      `--only "${only}" is not a contract in caatinga.config.ts.`,
+      CaatingaErrorCode.CONTRACT_NOT_FOUND,
+      `Configured contracts: ${Object.keys(config.contracts).join(", ")}.`
+    );
+  }
+}
+
+/**
+ * The hooks `ctg wire --only <contractName>` runs: those that call the contract or reference
+ * `${contracts.<contractName>.…}` in their args or `expect`, with their positions in run order.
+ */
+export function listPostDeployHooksFor(
+  config: CaatingaConfig,
+  contractName: string
+): PostDeployHookRef[] {
+  return collectHooks(config).flatMap((hook, index) =>
+    hookReferencesContract(hook, contractName)
+      ? [
+          {
+            contract: hook.contract,
+            method: hook.method,
+            kind: hook.kind,
+            position: index + 1,
+          },
+        ]
+      : []
+  );
+}
+
 function collectHooks(config: CaatingaConfig): PostDeployHook[] {
   const hooks: PostDeployHook[] = [];
 
@@ -220,6 +276,17 @@ export async function runPostDeployHooks(
   const cwd = options.cwd ?? process.cwd();
   const hooks = collectHooks(options.config);
 
+  if (options.only !== undefined) {
+    if (options.from !== undefined) {
+      throw new CaatingaError(
+        "Wiring accepts either a resume point (from) or a contract filter (only), not both.",
+        CaatingaErrorCode.INVALID_CONFIG,
+        "Run ctg wire with --only <contract> or with --from <hook>."
+      );
+    }
+    assertOnlyContract(options.config, options.only);
+  }
+
   if (hooks.length === 0) {
     // A selector with nothing to select is an error, not a silent no-op.
     if (options.from !== undefined) {
@@ -233,10 +300,20 @@ export async function runPostDeployHooks(
   const artifacts = await readArtifacts(cwd);
   const results: PostDeployHookResult[] = [];
   const startIndex = options.from === undefined ? 0 : resolveFromIndex(hooks, options.from);
+  const only = options.only;
+  const selected = hooks
+    .map((_, index) => index)
+    .filter((index) =>
+      only === undefined ? index >= startIndex : hookReferencesContract(hooks[index], only)
+    );
+
+  if (selected.length === 0) {
+    return [];
+  }
 
   await checkBinary("stellar", "Install Stellar CLI before running ctg wire.");
 
-  for (let index = startIndex; index < hooks.length; index += 1) {
+  for (const [applied, index] of selected.entries()) {
     const hook = hooks[index];
     let invokeCompleted = false;
     try {
@@ -261,7 +338,7 @@ export async function runPostDeployHooks(
           method: hook.method,
           position: index + 1,
           invokeCompleted,
-          appliedInRun: index - startIndex,
+          appliedInRun: applied,
           ...(unconfirmedHash && { unconfirmedTransactionHash: unconfirmedHash }),
         });
       }

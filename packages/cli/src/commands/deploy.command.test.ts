@@ -54,6 +54,7 @@ const deployResult = {
   deployedContracts: [{ name: "counter", contractId: CONTRACT_ID }],
   skippedContracts: [],
   staleWasmWarnings: [],
+  staleDependents: [],
 };
 
 const generateResult = {
@@ -109,6 +110,61 @@ describe("deploy command", () => {
       expect(output).toContain("npm run dev");
     } finally {
       logSpy.mockRestore();
+    }
+  });
+
+  it("names the hooks a named deploy skipped and the stale dependents it left", async () => {
+    const OLD_ID = `C${"3".repeat(55)}`;
+    loadConfigMock.mockResolvedValue({
+      ...config,
+      contracts: { ...config.contracts, vault: { ...config.contracts.counter } },
+      postDeploy: [
+        {
+          contract: "vault",
+          method: "set_counter",
+          args: { counter: "${contracts.counter.contractId}" },
+        },
+      ],
+    });
+    deployContractGraphMock.mockResolvedValue({
+      ...deployResult,
+      deployedContracts: [{ name: "counter", contractId: CONTRACT_ID, previousContractId: OLD_ID }],
+      staleDependents: [
+        {
+          contract: "vault",
+          arg: "counter",
+          dependency: "counter",
+          previousContractId: OLD_ID,
+          contractId: CONTRACT_ID,
+        },
+      ],
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    try {
+      await createDeployProgram().parseAsync([
+        "node",
+        "caatinga",
+        "deploy",
+        "counter",
+        "--source",
+        "alice",
+        "--force",
+      ]);
+
+      const warnOutput = warnSpy.mock.calls.map((call) => call[0]).join("\n");
+      expect(runPostDeployHooksMock).not.toHaveBeenCalled();
+      expect(warnOutput).toContain('Post-deploy hooks did not run for "counter"');
+      expect(warnOutput).toContain("vault.set_counter");
+      expect(warnOutput).toContain("wire --network testnet --source alice --only counter");
+      expect(warnOutput).toContain(`"vault" still holds the previous "counter" contract ID`);
+      expect(warnOutput).toContain(OLD_ID);
+      expect(warnOutput).toContain("deploy vault --network testnet --source alice --force");
+      expect(process.exitCode).toBeUndefined();
+    } finally {
+      logSpy.mockRestore();
+      warnSpy.mockRestore();
     }
   });
 

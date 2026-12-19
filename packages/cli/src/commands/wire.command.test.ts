@@ -250,6 +250,98 @@ describe("wire command", () => {
     }
   });
 
+  it("passes --only through to runPostDeployHooks", async () => {
+    loadConfigMock.mockResolvedValue({
+      ...baseConfig,
+      postDeploy: [{ contract: "coin", method: "set_minter", args: {}, kind: "invoke" }],
+    });
+    runPostDeployHooksMock.mockResolvedValue([{ contract: "coin", method: "set_minter" }]);
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      const program = new Command();
+      registerWireCommand(program);
+
+      await program.parseAsync([
+        "node",
+        "caatinga",
+        "wire",
+        "--source",
+        "deployer",
+        "--only",
+        "coin",
+      ]);
+
+      expect(runPostDeployHooksMock).toHaveBeenCalledWith(
+        expect.objectContaining({ only: "coin", from: undefined })
+      );
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("does nothing when no hook references the --only contract", async () => {
+    loadConfigMock.mockResolvedValue({
+      ...baseConfig,
+      contracts: { ...baseConfig.contracts, vault: { path: "./v", wasm: "./v.wasm" } },
+      postDeploy: [{ contract: "coin", method: "set_minter", args: {}, kind: "invoke" }],
+    });
+    const logSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    try {
+      const program = new Command();
+      registerWireCommand(program);
+
+      await program.parseAsync([
+        "node",
+        "caatinga",
+        "wire",
+        "--source",
+        "deployer",
+        "--only",
+        "vault",
+      ]);
+
+      expect(runPostDeployHooksMock).not.toHaveBeenCalled();
+      expect(confirmMainnetOperationMock).not.toHaveBeenCalled();
+      const output = logSpy.mock.calls.map((call) => call[0]).join("\n");
+      expect(output).toContain('No postDeploy or postDeployRead hook references "vault".');
+    } finally {
+      logSpy.mockRestore();
+    }
+  });
+
+  it("rejects --only together with --from", async () => {
+    loadConfigMock.mockResolvedValue({
+      ...baseConfig,
+      postDeploy: [{ contract: "coin", method: "set_minter", args: {}, kind: "invoke" }],
+    });
+    const errorSpy = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    try {
+      const program = new Command().exitOverride();
+      registerWireCommand(program);
+      program.commands.forEach((command) => command.exitOverride());
+
+      await expect(
+        program.parseAsync([
+          "node",
+          "caatinga",
+          "wire",
+          "--source",
+          "deployer",
+          "--only",
+          "coin",
+          "--from",
+          "1",
+        ])
+      ).rejects.toMatchObject({ code: "commander.conflictingOption" });
+      expect(runPostDeployHooksMock).not.toHaveBeenCalled();
+    } finally {
+      errorSpy.mockRestore();
+    }
+  });
+
   it.each([false, true])(
     "prints recovery advice for invokeCompleted=%s",
     async (invokeCompleted) => {

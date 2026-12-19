@@ -141,6 +141,7 @@ export {
 export {
   deployContractGraph,
   type DeployContractGraphResult,
+  type StaleDependent,
   type SkippedContract,
 } from "./contracts/deploy-contract-graph.js";
 export { buildDependencyGraph } from "./contracts/dependency-graph.js";
@@ -167,6 +168,8 @@ export {
   runPostDeployHooks,
   assertPostDeployFrom,
   getFailedPostDeployHook,
+  listPostDeployHooksFor,
+  type PostDeployHookRef,
   type RunPostDeployHooksOptions,
   type PostDeployHookResult,
   type FailedPostDeployHook,

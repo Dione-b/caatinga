@@ -16,6 +16,7 @@ vi.mock("../shell/run-command.js", () => ({
 import {
   assertPostDeployFrom,
   getFailedPostDeployHook,
+  listPostDeployHooksFor,
   runPostDeployHooks,
 } from "./run-post-deploy.js";
 
@@ -523,6 +524,110 @@ describe("runPostDeployHooks", () => {
         hookRetryDelaysMs: [0],
       })
     ).rejects.toMatchObject({ code: CaatingaErrorCode.INVOKE_FAILED });
+  });
+
+  describe("filter with only", () => {
+    const vault = {
+      path: "./contracts/vault",
+      wasm: "./rel/vault.wasm",
+      dependsOn: [],
+      deployArgs: {},
+    };
+    // `vault` has no artifact in this fixture, so a hook that calls it fails if it runs.
+    const mixedHooks: CaatingaConfig = {
+      ...config,
+      contracts: { ...config.contracts, vault },
+      postDeploy: [
+        { contract: "coin", method: "initialize", args: {}, kind: "invoke" },
+        { contract: "vault", method: "set_fee", args: {}, kind: "invoke" },
+        {
+          contract: "vault",
+          method: "set_token",
+          args: { token: "${contracts.coin.contractId}" },
+          kind: "invoke",
+        },
+      ],
+      postDeployRead: [
+        {
+          contract: "vault",
+          method: "token",
+          args: {},
+          expect: "${contracts.coin.contractId}",
+          kind: "read",
+        },
+        { contract: "coin", method: "admin", args: {}, kind: "read" },
+      ],
+    };
+
+    it("lists_hooks_that_call_the_contract_or_reference_its_placeholders", () => {
+      expect(listPostDeployHooksFor(mixedHooks, "coin")).toEqual([
+        { contract: "coin", method: "initialize", kind: "invoke", position: 1 },
+        { contract: "vault", method: "set_token", kind: "invoke", position: 3 },
+        { contract: "vault", method: "token", kind: "read", position: 4 },
+        { contract: "coin", method: "admin", kind: "read", position: 5 },
+      ]);
+      expect(listPostDeployHooksFor(mixedHooks, "vault").map((hook) => hook.position)).toEqual([
+        2, 3, 4,
+      ]);
+    });
+
+    it("runs_only_the_hooks_that_touch_the_contract", async () => {
+      const onlyCoinCalls: CaatingaConfig = {
+        ...mixedHooks,
+        postDeploy: mixedHooks.postDeploy?.slice(0, 2),
+        postDeployRead: mixedHooks.postDeployRead?.slice(1),
+      };
+
+      const result = await runPostDeployHooks({
+        config: onlyCoinCalls,
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+        only: "coin",
+      });
+
+      expect(result.map((hook) => `${hook.contract}.${hook.method}`)).toEqual([
+        "coin.initialize",
+        "coin.admin",
+      ]);
+    });
+
+    it("runs_nothing_when_no_hook_touches_the_contract", async () => {
+      const result = await runPostDeployHooks({
+        config: { ...config, contracts: { ...config.contracts, vault } },
+        source: "alice",
+        cwd: tmpDir,
+        only: "vault",
+      });
+
+      expect(result).toEqual([]);
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
+    it("rejects_an_unknown_contract_and_a_combination_with_from", async () => {
+      await expect(
+        runPostDeployHooks({ config, source: "alice", cwd: tmpDir, only: "ghost" })
+      ).rejects.toMatchObject({ code: CaatingaErrorCode.CONTRACT_NOT_FOUND });
+      await expect(
+        runPostDeployHooks({ config, source: "alice", cwd: tmpDir, only: "coin", from: "1" })
+      ).rejects.toMatchObject({ code: CaatingaErrorCode.INVALID_CONFIG });
+      expect(invokeCalls()).toHaveLength(0);
+    });
+
+    it("reports_the_original_position_of_a_failed_hook", async () => {
+      const failure = runPostDeployHooks({
+        config: { ...mixedHooks, postDeployRead: [] },
+        source: "alice",
+        cwd: tmpDir,
+        hookRetryDelaysMs: [0],
+        only: "vault",
+      });
+
+      await expect(failure).rejects.toMatchObject({ code: CaatingaErrorCode.ARTIFACT_NOT_FOUND });
+      expect(getFailedPostDeployHook(await failure.catch((error: unknown) => error))).toMatchObject(
+        { contract: "vault", method: "set_fee", position: 2, appliedInRun: 0 }
+      );
+    });
   });
 
   describe("resume with from", () => {
