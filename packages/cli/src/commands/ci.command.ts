@@ -40,12 +40,15 @@ export function registerCiCommand(program: Command): void {
           // here too would print the Network line twice (#244).
           logger.info(`CI target network: ${formatNetworkOrigin(network)}`);
           const strictFlags = options.strict ? ["--strict"] : [];
+          // Both steps get the identity: doctor checks that it resolves, smoke signs with it.
+          const sourceFlags = options.source ? ["--source", options.source] : [];
 
           logger.info("CI: doctor");
           const doctorExit = await runCtgStep([
             "doctor",
             "--network",
             network.name,
+            ...sourceFlags,
             ...strictFlags,
           ]);
           if (doctorExit !== 0) {
@@ -57,11 +60,12 @@ export function registerCiCommand(program: Command): void {
           if (!options.skipSmoke) {
             logger.info("");
             logger.info("CI: smoke");
-            const smokeArgs = ["smoke", "--network", network.name];
-            if (options.source) {
-              smokeArgs.push("--source", options.source);
-            }
-            const smokeExit = await runCtgStep(smokeArgs);
+            const smokeExit = await runCtgStep([
+              "smoke",
+              "--network",
+              network.name,
+              ...sourceFlags,
+            ]);
             if (smokeExit !== 0) {
               logger.error(`CI failed at smoke (exit ${smokeExit})`);
               process.exitCode = smokeExit;
