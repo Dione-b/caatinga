@@ -39,7 +39,7 @@ export async function runAllDiagnostics(
     await configDiagnostic(),
     await artifactsDiagnostic(),
     await networkDiagnostic(options.network),
-    await sourceDiagnostic(options.source),
+    await sourceDiagnostic(options.source, config, options.network),
   ].filter((diagnostic): diagnostic is Diagnostic => diagnostic !== undefined);
 
   return { diagnostics, config };
