@@ -38,11 +38,11 @@ ctg deploy counter --network testnet --source alice
 
 ### Ship It Argentina · December 20
 
-On December 20, we plan to publish a reproducible walkthrough for shipping a Soroban dApp with Caatinga.
+Shipped in [**v3.17.0**](https://github.com/Dione-b/caatinga/releases/tag/v3.17.0): a reproducible path from an empty folder to a Soroban dApp on Stellar Testnet.
 
-Developers will scaffold a project with `ctg`, build and deploy a contract to Stellar Testnet, track its deployment in `caatinga.artifacts.json`, and call it from the browser using generated TypeScript bindings and `@caatinga/client`.
-
-The Counter Web example will demonstrate the final step with Freighter and a verifiable Testnet transaction.
+- **What it is:** a TypeScript-first CLI (`ctg`) that builds and deploys Soroban contracts, tracks every deployment in `caatinga.artifacts.json`, and generates browser-ready bindings.
+- **How to use it:** follow the [Quick start](#quick-start) above, or the full [From Zero to Testnet](./docs/tutorials/from-zero-to-testnet.md) walkthrough.
+- **Demo:** [caatinga.xyz](https://caatinga.xyz) (docs site) and the [Counter Web example](./examples/counter-web), which calls the deployed contract from the browser with Freighter, generated bindings and `@caatinga/client`.
 
 ## What you get after deploy
 
