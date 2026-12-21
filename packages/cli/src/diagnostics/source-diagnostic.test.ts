@@ -66,6 +66,7 @@ describe("sourceDiagnostic", () => {
   });
 
   it("skips the source diagnostic when Stellar CLI is missing", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
     vi.mocked(runCommand).mockRejectedValue(
       new CaatingaError("Stellar CLI was not found.", CaatingaErrorCode.STELLAR_CLI_NOT_FOUND)
     );
@@ -76,6 +77,6 @@ describe("sourceDiagnostic", () => {
       ok: true,
       label: expect.stringContaining("skipped — Stellar CLI unavailable"),
     }));
-    expect(globalThis.fetch).not.toHaveBeenCalled();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 });
