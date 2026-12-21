@@ -2,6 +2,7 @@ import { CaatingaError, CaatingaErrorCode } from "@caatinga/core/browser";
 import { resolveContractId } from "../artifacts/resolve-contract-id.js";
 import { createDefaultBindingAdapter } from "../bindings/default-binding-adapter.js";
 import { DEFAULT_READ_SOURCE_ACCOUNT } from "../constants.js";
+import { resolveAllowHttp } from "../network-http.js";
 import { buildXdr as buildTransactionXdr } from "../xdr/build-xdr.js";
 import { withWalletTimeout } from "../wallet/with-wallet-timeout.js";
 import type {
@@ -271,6 +272,7 @@ export class CaatingaContractClient {
       publicKey: resolvedSource === DEFAULT_READ_SOURCE_ACCOUNT ? undefined : resolvedSource,
       rpcUrl: this.config.network.rpcUrl,
       networkPassphrase: this.config.network.networkPassphrase,
+      allowHttp: resolveAllowHttp(this.config.network),
     });
     let transaction: unknown;
     try {

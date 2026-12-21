@@ -145,6 +145,31 @@ const client = createCaatingaClient({
 });
 ```
 
+## Local and HTTP RPC networks
+
+The Stellar SDK rejects plain `http://` Soroban RPC URLs unless `allowHttp` is enabled. Set
+`allowHttp: true` on `network` to connect to a local network
+(`stellar network container start`, `http://localhost:8000/rpc`) or a local forwarder:
+
+```ts
+const client = createCaatingaClient({
+  network: {
+    name: "local",
+    rpcUrl: "http://localhost:8000/rpc",
+    networkPassphrase: "Standalone Network ; February 2017",
+    allowHttp: true,
+  },
+  artifacts,
+  wallet,
+  contracts: { counter: { binding: Counter } },
+});
+```
+
+`allowHttp` is optional. It defaults to `true` when `rpcUrl` uses `localhost`, `127.0.0.1`, or
+`[::1]`, and to `false` for every other host, so local networks work without setting it. Set
+`allowHttp: false` explicitly to keep rejecting plain HTTP on a loopback host. The resolved flag is
+forwarded to the generated binding's `Client`, which passes it to the SDK's `rpc.Server`.
+
 ## Arguments
 
 Arguments are forwarded as one object to the generated binding method:
@@ -419,7 +444,7 @@ mount automatically. `useWalletSession()` returns the underlying `WalletSession`
 The default binding adapter expects generated bindings to:
 
 1. export `Client`
-2. accept `contractId`, `publicKey`, `rpcUrl`, and `networkPassphrase`
+2. accept `contractId`, `publicKey`, `rpcUrl`, `networkPassphrase`, and optional `allowHttp`
 3. expose contract methods on the client instance
 4. return a transaction-like object with `toXDR()`
 5. optionally expose `prepare()`

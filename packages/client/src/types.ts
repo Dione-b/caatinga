@@ -4,6 +4,14 @@ export interface CaatingaNetwork {
   name: string;
   rpcUrl: string;
   networkPassphrase: string;
+  /**
+   * Allow plain `http://` Soroban RPC endpoints. The Stellar SDK rejects insecure
+   * RPC URLs unless this is set.
+   *
+   * Defaults to `true` for `localhost`, `127.0.0.1`, and `[::1]`, and `false`
+   * otherwise. Set `false` explicitly to keep rejecting plain HTTP on a local host.
+   */
+  allowHttp?: boolean;
 }
 
 /**
@@ -133,6 +141,8 @@ export interface CaatingaBindingAdapter {
     publicKey?: string;
     rpcUrl: string;
     networkPassphrase: string;
+    /** Forwarded to the binding's `Client` (and its `rpc.Server`). */
+    allowHttp?: boolean;
   }): unknown;
 
   callMethod(input: {

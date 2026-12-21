@@ -25,6 +25,29 @@ describe("createDefaultBindingAdapter", () => {
     });
   });
 
+  it("forwards allowHttp to generated binding Client", () => {
+    class Client {
+      constructor(public readonly input: unknown) {}
+    }
+
+    const adapter = createDefaultBindingAdapter({ Client });
+    const client = adapter.createClient({
+      contractId: "CCOUNTER",
+      publicKey: "GABC",
+      rpcUrl: "http://localhost:8000/rpc",
+      networkPassphrase: "Standalone Network ; February 2017",
+      allowHttp: true,
+    });
+
+    expect((client as Client).input).toEqual({
+      contractId: "CCOUNTER",
+      publicKey: "GABC",
+      rpcUrl: "http://localhost:8000/rpc",
+      networkPassphrase: "Standalone Network ; February 2017",
+      allowHttp: true,
+    });
+  });
+
   it("calls binding method with args object", async () => {
     class Client {
       transfer(args: Record<string, unknown>) {

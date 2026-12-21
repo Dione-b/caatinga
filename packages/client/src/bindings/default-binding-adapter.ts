@@ -8,6 +8,7 @@ interface BindingWithClient {
     publicKey?: string;
     rpcUrl: string;
     networkPassphrase: string;
+    allowHttp?: boolean;
   }) => unknown;
   /**
    * Set by the scaffolded placeholder binding (`src/contracts/generated/.../index.ts`)
@@ -19,7 +20,7 @@ interface BindingWithClient {
 
 export function createDefaultBindingAdapter(binding: BindingWithClient): CaatingaBindingAdapter {
   return {
-    createClient({ contractId, publicKey, rpcUrl, networkPassphrase }) {
+    createClient({ contractId, publicKey, rpcUrl, networkPassphrase, allowHttp }) {
       if (binding.__caatingaPlaceholder) {
         throw new CaatingaError(
           "Placeholder bindings are still in use; the app cannot reach the contract.",
@@ -40,7 +41,8 @@ export function createDefaultBindingAdapter(binding: BindingWithClient): Caating
         contractId,
         publicKey,
         rpcUrl,
-        networkPassphrase
+        networkPassphrase,
+        ...(allowHttp !== undefined ? { allowHttp } : {})
       });
     },
 

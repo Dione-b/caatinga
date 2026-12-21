@@ -31,7 +31,7 @@ const artifacts: CaatingaArtifacts = {
   },
 };
 
-let lastClientInput: { publicKey?: string } | undefined;
+let lastClientInput: { publicKey?: string; rpcUrl?: string; allowHttp?: boolean } | undefined;
 
 function createClientConfig(overrides: Record<string, unknown> = {}) {
   const wallet = {
@@ -42,7 +42,7 @@ function createClientConfig(overrides: Record<string, unknown> = {}) {
   class Client {
     public readonly clientInput?: { publicKey?: string };
 
-    constructor(input?: { publicKey?: string }) {
+    constructor(input?: { publicKey?: string; rpcUrl?: string; allowHttp?: boolean }) {
       this.clientInput = input;
       lastClientInput = input;
     }
@@ -1065,6 +1065,54 @@ describe("CaatingaContractClient (via createCaatingaClient)", () => {
   });
 });
 
+describe("network allowHttp", () => {
+  function network(rpcUrl: string, allowHttp?: boolean) {
+    return {
+      name: "testnet",
+      rpcUrl,
+      networkPassphrase: "Standalone Network ; February 2017",
+      ...(allowHttp !== undefined ? { allowHttp } : {}),
+    };
+  }
+
+  it("defaults allowHttp to false for https RPC URLs", async () => {
+    await createCaatingaClient(createClientConfig()).contract("counter").simulate("get");
+
+    expect(lastClientInput?.allowHttp).toBe(false);
+  });
+
+  it.each(["http://localhost:8000/rpc", "http://127.0.0.1:8000/rpc", "http://[::1]:8000/rpc"])(
+    "defaults allowHttp to true for loopback RPC %s",
+    async (rpcUrl) => {
+      await createCaatingaClient(createClientConfig({ network: network(rpcUrl) }))
+        .contract("counter")
+        .simulate("get");
+
+      expect(lastClientInput?.allowHttp).toBe(true);
+    }
+  );
+
+  it("forwards explicit allowHttp true for a remote http RPC", async () => {
+    await createCaatingaClient(
+      createClientConfig({ network: network("http://rpc.example:8000/rpc", true) })
+    )
+      .contract("counter")
+      .simulate("get");
+
+    expect(lastClientInput?.allowHttp).toBe(true);
+  });
+
+  it("keeps explicit allowHttp false on a loopback RPC", async () => {
+    await createCaatingaClient(
+      createClientConfig({ network: network("http://localhost:8000/rpc", false) })
+    )
+      .contract("counter")
+      .simulate("get");
+
+    expect(lastClientInput?.allowHttp).toBe(false);
+  });
+});
+
 describe("read source accounts against @stellar/stellar-sdk", () => {
   const readSpec = new Spec([
     StellarXdr.ScSpecEntry.scSpecEntryFunctionV0(
@@ -1148,6 +1196,75 @@ describe("read source accounts against @stellar/stellar-sdk", () => {
       ["simulateTransaction", READ_SOURCE_ACCOUNT],
       ["simulateTransaction", READ_SOURCE_ACCOUNT],
     ]);
+  });
+
+  it("allows a real SDK client to connect to a local http RPC by default", async () => {
+    class LocalHttpClient extends StellarContractClient {
+      constructor(options: {
+        contractId: string;
+        publicKey?: string;
+        rpcUrl: string;
+        networkPassphrase: string;
+        allowHttp?: boolean;
+      }) {
+        super(readSpec, options);
+      }
+    }
+
+    const client = createCaatingaClient(
+      createClientConfig({
+        network: {
+          name: "local",
+          rpcUrl: "http://localhost:8000/rpc",
+          networkPassphrase: "Standalone Network ; February 2017",
+        },
+        contracts: {
+          counter: {
+            binding: { Client: LocalHttpClient },
+            contractId: REAL_CONTRACT_ID,
+          },
+        },
+      })
+    );
+
+    await expect(client.contract("counter").simulate("missing")).rejects.toMatchObject({
+      code: CaatingaErrorCode.BINDING_METHOD_NOT_FOUND,
+    });
+  });
+
+  it("allows a real SDK client to connect to a remote http RPC when allowHttp is true", async () => {
+    class RemoteHttpClient extends StellarContractClient {
+      constructor(options: {
+        contractId: string;
+        publicKey?: string;
+        rpcUrl: string;
+        networkPassphrase: string;
+        allowHttp?: boolean;
+      }) {
+        super(readSpec, options);
+      }
+    }
+
+    const client = createCaatingaClient(
+      createClientConfig({
+        network: {
+          name: "custom",
+          rpcUrl: "http://rpc.example:8000/rpc",
+          networkPassphrase: "Standalone Network ; February 2017",
+          allowHttp: true,
+        },
+        contracts: {
+          counter: {
+            binding: { Client: RemoteHttpClient },
+            contractId: REAL_CONTRACT_ID,
+          },
+        },
+      })
+    );
+
+    await expect(client.contract("counter").simulate("missing")).rejects.toMatchObject({
+      code: CaatingaErrorCode.BINDING_METHOD_NOT_FOUND,
+    });
   });
 
   it("should_load_the_wallet_public_key_with_getAccount", async () => {
