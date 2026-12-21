@@ -286,7 +286,7 @@ export function registerDoctorCommand(program: Command): void {
         );
         if (sourceFailed) {
           logger.info("");
-          logger.info("Signing: see docs/signing-strategy.md for --source and wallet models.");
+          logger.info("Signing: see https://github.com/Dione-b/caatinga/blob/main/docs/signing-strategy.md for --source and wallet models.");
         }
 
         const ready = diagnostics.every((diagnostic) => diagnostic.ok);
@@ -331,7 +331,7 @@ export function registerDoctorCommand(program: Command): void {
         logger.info("");
         // Stays on stdout (check, not error) so scripts reading it see the same stream.
         logger.check(blocked ? "fail" : "pass", `Status: ${blocked ? "blocked" : "ready"}`);
-        logger.info("Production checklist: docs/production-readiness.md");
+        logger.info("Production checklist: https://github.com/Dione-b/caatinga/blob/main/docs/production-readiness.md");
         logger.info(`Known networks: ${Object.keys(WELL_KNOWN_NETWORKS).join(", ")}`);
 
         if (blocked) {
