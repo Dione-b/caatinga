@@ -14,7 +14,7 @@ For a ready-made Vite + React dApp, use [Template project](./template-project.md
 ## Scaffold
 
 ```bash
-npx ctg init my-contract-app --minimal
+npx @caatinga/cli init my-contract-app --minimal
 cd my-contract-app
 npm install
 npx ctg doctor

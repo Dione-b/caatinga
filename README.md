@@ -12,7 +12,7 @@ Deployment Orchestration + Versioned Artifacts for Soroban.
 
 ```bash
 npm install -g @caatinga/cli
-npx ctg init my-dapp   # or: npx caatinga init my-dapp
+npx @caatinga/cli init my-dapp   # no global install needed
 ```
 
 > **v1.0 stable contract** on npm major `3.x`. Pin an exact version for reproducible installs. See [CHANGELOG](./packages/cli/CHANGELOG.md) and [Public API](./docs/public-api.md).

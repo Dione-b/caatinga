@@ -15,7 +15,7 @@ Symptom-first guide for the most common Caatinga failures. For the complete erro
 ```bash
 cd /path/to/your/project
 # or scaffold:
-npx ctg init my-dapp
+npx @caatinga/cli init my-dapp
 ```
 
 ---

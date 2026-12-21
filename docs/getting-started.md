@@ -11,7 +11,7 @@
 On a fresh machine, run `ctg doctor` to check what is missing, then install prerequisites manually:
 
 ```bash
-npx ctg doctor --network testnet --source alice
+npx @caatinga/cli doctor --network testnet --source alice
 ```
 
 Manual install: [Rust](https://rustup.rs) + `rustup target add wasm32v1-none`, [Stellar CLI](https://developers.stellar.org/docs/tools/developer-tools/cli/stellar-cli), and `stellar keys generate alice --fund --network testnet`. To verify: `rustc --version`, `rustup target list --installed`, `stellar --version`.
@@ -24,7 +24,7 @@ ctg --help
 caatinga --help   # legacy alias for ctg
 ```
 
-Use `npx ctg` (or `npx caatinga`) instead of a global install if you prefer. Pin an exact version for reproducible installs — see [Public API](./public-api.md).
+To skip the global install, run the CLI through its package name: `npx @caatinga/cli <command>` (for example `npx @caatinga/cli init my-dapp`). Do not use a bare `npx ctg` or `npx caatinga` outside a project: npm resolves those names on the registry, where `ctg` is an unrelated package and `caatinga` does not exist. Inside a generated project, `npx ctg` is safe because `@caatinga/cli` is a local dev dependency. Pin an exact version for reproducible installs — see [Public API](./public-api.md).
 
 From the repository:
 
@@ -37,22 +37,22 @@ pnpm dev init my-dapp   # builds @caatinga/core first, then runs the CLI from so
 
 **New to Caatinga?** Start with the Template path — it scaffolds a complete dApp with Vite + React, wallet wiring, and a sample `counter` contract ready to build and deploy.
 
-| Guide                                                  | Command                                  | Best for                                        |
-| ------------------------------------------------------ | ---------------------------------------- | ----------------------------------------------- |
-| [Template project](./tutorials/template-project.md) ⭐ | `npx ctg init my-dapp`                   | First Caatinga dApp — browser UI included       |
-| [Minimal project](./tutorials/minimal-project.md)      | `npx ctg init my-contract-app --minimal` | Contract + CLI only; choose your UI stack later |
-| [ZK project](./tutorials/zk-project.md)                | `npx ctg zk init my-zk-dapp`             | Groth16 proofs on Soroban                       |
+| Guide                                                  | Command                                            | Best for                                        |
+| ------------------------------------------------------ | -------------------------------------------------- | ----------------------------------------------- |
+| [Template project](./tutorials/template-project.md) ⭐ | `npx @caatinga/cli init my-dapp`                   | First Caatinga dApp — browser UI included       |
+| [Minimal project](./tutorials/minimal-project.md)      | `npx @caatinga/cli init my-contract-app --minimal` | Contract + CLI only; choose your UI stack later |
+| [ZK project](./tutorials/zk-project.md)                | `npx @caatinga/cli zk init my-zk-dapp`             | Groth16 proofs on Soroban                       |
 
 See [Choosing a project scaffold](./tutorials/project-scaffolds.md) for a full comparison.
 
 ## CLI loop
 
-This section follows the **Template scaffold** (`npx ctg init my-dapp`), which generates a `counter` contract by default. If you used `--minimal`, your contract is named `app` — replace `counter` with `app` in the commands below.
+This section follows the **Template scaffold** (`npx @caatinga/cli init my-dapp`), which generates a `counter` contract by default. If you used `--minimal`, your contract is named `app` — replace `counter` with `app` in the commands below.
 
 ### 1. Scaffold and install
 
 ```bash
-npx ctg init my-dapp
+npx @caatinga/cli init my-dapp
 cd my-dapp
 npm install
 ```

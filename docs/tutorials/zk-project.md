@@ -22,11 +22,11 @@ See [ZK module — Requirements](../zk.md#requirements) for details.
 
 ## Three ways to scaffold
 
-| Mode                    | Command                                | Result                                                             |
-| ----------------------- | -------------------------------------- | ------------------------------------------------------------------ |
-| Full template           | `npx ctg zk init my-zk-dapp`           | `zk-starter`: multiplier circuit + Vite UI + verifier              |
-| ZK minimal              | `npx ctg zk init my-zk-dapp --minimal` | Identity circuit + verifier, no frontend                           |
-| Add to existing project | `cd my-app && npx ctg zk init`         | Copies `circuits/` + `contracts/verifier`, merges `zk` into config |
+| Mode                    | Command                                          | Result                                                             |
+| ----------------------- | ------------------------------------------------ | ------------------------------------------------------------------ |
+| Full template           | `npx @caatinga/cli zk init my-zk-dapp`           | `zk-starter`: multiplier circuit + Vite UI + verifier              |
+| ZK minimal              | `npx @caatinga/cli zk init my-zk-dapp --minimal` | Identity circuit + verifier, no frontend                           |
+| Add to existing project | `cd my-app && npx ctg zk init`                   | Copies `circuits/` + `contracts/verifier`, merges `zk` into config |
 
 Re-run `ctg zk init` in an existing directory with `--force` to overwrite conflicting scaffold files.
 
@@ -47,7 +47,7 @@ Without `--minimal`, Caatinga copies circuit and verifier files from `zk-starter
 > Use **testnet** for this walkthrough; mainnet deploy/invoke with dev artifacts is blocked by default.
 
 ```bash
-npx ctg zk init my-zk-dapp
+npx @caatinga/cli zk init my-zk-dapp
 cd my-zk-dapp
 npm install
 

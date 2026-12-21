@@ -105,7 +105,7 @@ The `ctg init` command creates a new Caatinga project from a template. By defaul
 Example:
 
 ```bash
-npx ctg init my-project
+npx @caatinga/cli init my-project
 ```
 
 ---
