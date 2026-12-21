@@ -2,6 +2,8 @@
 
 [DoomValt](../examples/doom-valt) is a Soroban dApp scaffolded with `ctg init` and deployed with `ctg deploy --network mainnet`. Its contract is a minimal **1:1 vault over native XLM**: deposit N XLM and get N **DV** shares; shares can be transferred, delegated with an allowance, and withdrawn for the same amount of XLM.
 
+> **About the name:** "Doom" is a nod to the Avengers movie *Avengers: Doomsday*, which came out this week. It is just a fun project name: the vault has nothing to do with doom, and it is not affiliated with Marvel.
+
 - **Contract (mainnet):** `CA57AEB4FIYC4BSBTSIZSY3SPBK253BOP2QNZVF5QQBYSABYGGTENW4B` ([stellar.expert](https://stellar.expert/explorer/public/contract/CA57AEB4FIYC4BSBTSIZSY3SPBK253BOP2QNZVF5QQBYSABYGGTENW4B))
 - **Underlying asset:** XLM Stellar Asset Contract `CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA` (constructor argument, set in [`caatinga.config.ts`](../examples/doom-valt/caatinga.config.ts))
 - **Contract source:** [`contracts/doom_valt/src/lib.rs`](../examples/doom-valt/contracts/doom_valt/src/lib.rs)
