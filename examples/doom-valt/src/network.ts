@@ -3,7 +3,8 @@ import type { CaatingaNetwork } from "@caatinga/client";
 /**
  * Network the app talks to. `ctg deploy` / `ctg sync-env` write these to `.env.local`
  * from `caatinga.config.ts` (see `frontend.env`), so the app follows the network you
- * deployed to. With none set, the app uses testnet.
+ * deployed to. With none set, the app uses mainnet, where DoomValt is deployed, so a
+ * fresh clone runs with just `npm install && npm run dev`.
  */
 function resolveAppNetwork(): CaatingaNetwork {
   const name = import.meta.env.VITE_CAATINGA_NETWORK as string | undefined;
@@ -12,9 +13,9 @@ function resolveAppNetwork(): CaatingaNetwork {
 
   if (!name && !rpcUrl && !networkPassphrase) {
     return {
-      name: "testnet",
-      rpcUrl: "https://soroban-testnet.stellar.org",
-      networkPassphrase: "Test SDF Network ; September 2015",
+      name: "mainnet",
+      rpcUrl: "https://mainnet.sorobanrpc.com",
+      networkPassphrase: "Public Global Stellar Network ; September 2015",
     };
   }
 

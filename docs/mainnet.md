@@ -23,13 +23,34 @@ Everything happens on one screen, the **DoomValt (DV)** card ([`src/components/V
 
 The card also reads `balance(id)` and `total_assets()` (simulation only, no transaction) to show your DV and the XLM the vault holds ([VaultCard.tsx:49](../examples/doom-valt/src/components/VaultCard.tsx#L49)). After each transaction it lists a stellar.expert link to it.
 
-## Run it
+## Try it yourself
+
+You only need **Node.js 22+**, **git**, and the **[Freighter](https://www.freighter.app/)** browser extension. You do not need Caatinga, Rust or the Stellar CLI: the contract is already deployed, and its ID (in `caatinga.artifacts.json`) and its generated TypeScript bindings are committed. The app talks to mainnet by default.
 
 ```bash
-cd examples/doom-valt
+git clone https://github.com/Dione-b/caatinga.git
+cd caatinga/examples/doom-valt
 npm install
-npx ctg sync-env --network mainnet   # point the app at mainnet
 npm run dev
 ```
 
-Connect a wallet set to **Mainnet** with some XLM, enter an amount, and use the five buttons in order.
+1. Open the URL Vite prints (usually http://localhost:5173).
+2. In Freighter, switch the network to **Mainnet** and use an account with a few XLM (each call costs a small fee).
+3. Click **Connect wallet**. The DoomValt card shows your DV shares and the XLM the vault holds.
+4. With the address field empty, try the buttons in this order. Each one opens Freighter to sign one transaction:
+   - **Deposit XLM** with `1`
+   - **Withdraw XLM** with `0.5`
+   - **Transfer DV** with `0.2`
+   - **Approve DV** with `0.2`
+   - **Transfer from (allowance)** with `0.2`
+
+   A link to each transaction on stellar.expert appears under the buttons. An amount larger than your DV balance makes the contract reject the call (`Error(WasmVm, InvalidAction)`).
+
+### Rebuilding or redeploying (optional, needs Caatinga)
+
+Only needed to change the contract. The CLI is a dev dependency, so `npx ctg` works after `npm install`. It also needs Rust with the `wasm32v1-none` target and the Stellar CLI.
+
+```bash
+npx ctg build doom_valt
+npx ctg deploy doom_valt --network mainnet --source <identity>   # writes caatinga.artifacts.json + bindings
+```
