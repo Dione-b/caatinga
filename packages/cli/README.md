@@ -9,7 +9,7 @@ npm install -g @caatinga/cli
 ctg --help   # standard command; caatinga is a legacy alias
 ```
 
-Both `ctg` and `caatinga` resolve to the same CLI binary. Inside a generated project, prefer `npx ctg` (or `npx caatinga`) so the project-local workflow stays explicit.
+Both `ctg` and `caatinga` resolve to the same CLI binary. Inside a generated project, prefer `npx ctg` (or `npx caatinga`) so the project-local workflow stays explicit. Outside a project, without a global install, use the package name: `npx @caatinga/cli init my-dapp`. A bare `npx ctg` there runs an unrelated npm package named `ctg`, and `npx caatinga` fails because no package has that name.
 
 ## Requirements
 

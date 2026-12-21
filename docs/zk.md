@@ -32,7 +32,7 @@ official `groth16_verifier` pattern.
 ## Quick start
 
 ```bash
-npx ctg zk init my-zk-dapp
+npx @caatinga/cli zk init my-zk-dapp
 cd my-zk-dapp && npm install
 npx ctg zk build main
 npx ctg build verifier

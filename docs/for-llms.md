@@ -15,7 +15,7 @@ Human docs: [caatinga.xyz](https://caatinga.xyz). Authoritative command/API deta
 | Global install    | `npm install -g @caatinga/cli` (binary `ctg`; `caatinga` is a legacy alias)                    |
 | No global install | `npx ctg <command>` (`caatinga` is a legacy alias)                                             |
 | Reproducible CI   | Pin an exact version (e.g. `@caatinga/cli@3.17.0`), not a floating tag                         |
-| Fresh machine     | Node 22+, Rust 1.91.1+, Stellar CLI (manual install), then `npx ctg doctor`.                   |
+| Fresh machine     | Node 22+, Rust 1.91.1+, Stellar CLI (manual install), then `npx @caatinga/cli doctor`.         |
 | Stellar CLI       | Hard floor **23.0.0**; last tested **28.0.0**; newer = advisory warning only                   |
 
 See [Public API](./public-api.md) and [Stellar CLI version contract](./stellar-cli-version-contract.md).
@@ -46,7 +46,7 @@ flowchart LR
 ```
 
 ```bash
-npx ctg init my-dapp && cd my-dapp && npm install
+npx @caatinga/cli init my-dapp && cd my-dapp && npm install
 npx ctg doctor --network testnet --source alice
 npx ctg build counter
 npx ctg deploy counter --network testnet --source alice
@@ -55,7 +55,7 @@ npx ctg read counter.get --network testnet
 npx ctg status --network testnet
 ```
 
-Fresh machine: install Rust + Stellar CLI manually, then `npx ctg doctor` to verify. Full graph: `npx ctg deploy --network testnet --source alice`.
+Fresh machine: install Rust + Stellar CLI manually, then `npx @caatinga/cli doctor` to verify (outside a project, always use the scoped package name: `npx ctg` resolves to an unrelated npm package). Full graph: `npx ctg deploy --network testnet --source alice`.
 
 | Strategy     | Command                | `contractId`  |
 | ------------ | ---------------------- | ------------- |

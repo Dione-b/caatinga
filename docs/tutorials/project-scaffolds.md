@@ -59,8 +59,8 @@ Verifier + identity circuit only. No frontend — add UI yourself.
 
 ## Official templates
 
-- **`react-vite-counter`** (default) — `npx ctg init my-dapp` — stable; recommended for the first walkthrough
-- **`zk-starter`** — `npx ctg zk init my-zk-dapp` — stable ZK example with Vite + React shell
+- **`react-vite-counter`** (default) — `npx @caatinga/cli init my-dapp` — stable; recommended for the first walkthrough
+- **`zk-starter`** — `npx @caatinga/cli zk init my-zk-dapp` — stable ZK example with Vite + React shell
 
 See [Templates](../templates.md) for manifest details and package-manager notes.
 

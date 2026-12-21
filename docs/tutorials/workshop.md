@@ -164,7 +164,7 @@ see [Minimal project](./minimal-project.md).
 ### Command
 
 ```bash
-npx ctg init my-dapp
+npx @caatinga/cli init my-dapp
 cd my-dapp
 npm install
 ```
@@ -714,7 +714,7 @@ rustup target list --installed
 stellar --version
 stellar keys generate alice --fund --network testnet
 
-npx ctg init my-dapp
+npx @caatinga/cli init my-dapp
 cd my-dapp
 npm install
 

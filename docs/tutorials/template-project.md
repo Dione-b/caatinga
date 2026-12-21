@@ -13,7 +13,7 @@ For CLI-only projects without a bundled UI, use [Minimal project](./minimal-proj
 ## Scaffold
 
 ```bash
-npx ctg init my-dapp
+npx @caatinga/cli init my-dapp
 cd my-dapp
 npm install
 ```
@@ -21,12 +21,12 @@ npm install
 Pick a different bundled template:
 
 ```bash
-npx ctg zk init my-zk-dapp
+npx @caatinga/cli zk init my-zk-dapp
 ```
 
 `pnpm install` also works. The `react-vite-counter` template ships `pnpm-workspace.yaml` for pnpm 10.26+/11.x — see [Templates — pnpm](../templates.md#pnpm-1026--11x).
 
-Without a global CLI install, use `npx ctg init my-dapp`.
+Without a global CLI install, use `npx @caatinga/cli init my-dapp`.
 
 ## What gets generated
 
