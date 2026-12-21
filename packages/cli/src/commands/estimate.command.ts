@@ -1,4 +1,5 @@
 import { Command } from "commander";
+import { registerEstimateInvokeCommand } from "./estimate-invoke.command.js";
 import {
   assertProtocolForZk,
   estimateDeployCost,
@@ -17,6 +18,8 @@ export function registerEstimateCommand(program: Command): void {
   const estimate = program
     .command("estimate")
     .description("Estimate fees before submitting transactions");
+
+  registerEstimateInvokeCommand(estimate);
 
   estimate
     .command("deploy")
@@ -53,6 +56,7 @@ export function registerEstimateCommand(program: Command): void {
           logger.info(`Resource fee: ${result.resourceFeeStroops} stroops`);
         }
         logger.info(`Total (estimate): ${result.totalFeeStroops} stroops`);
+        logger.warn("Rent estimate unavailable: Soroban rent is determined from the ledger changes when the transaction is applied; simulation does not expose a separate rent amount.");
         logger.warn(result.advisory);
       })
     );
