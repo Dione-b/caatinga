@@ -1,0 +1,35 @@
+# DoomValt on Stellar Mainnet
+
+[DoomValt](../examples/doom-valt) is a Soroban dApp scaffolded with `ctg init` and deployed with `ctg deploy --network mainnet`. Its contract is a minimal **1:1 vault over native XLM**: deposit N XLM and get N **DV** shares; shares can be transferred, delegated with an allowance, and withdrawn for the same amount of XLM.
+
+- **Contract (mainnet):** `CA57AEB4FIYC4BSBTSIZSY3SPBK253BOP2QNZVF5QQBYSABYGGTENW4B` ([stellar.expert](https://stellar.expert/explorer/public/contract/CA57AEB4FIYC4BSBTSIZSY3SPBK253BOP2QNZVF5QQBYSABYGGTENW4B))
+- **Underlying asset:** XLM Stellar Asset Contract `CAS3J7GYLGXMF6TDJBBYYSE3HQ6BBSMLNUQ34T6TZMYMW2EVH34XOWMA` (constructor argument, set in [`caatinga.config.ts`](../examples/doom-valt/caatinga.config.ts))
+- **Contract source:** [`contracts/doom_valt/src/lib.rs`](../examples/doom-valt/contracts/doom_valt/src/lib.rs)
+- **Deployment record:** [`caatinga.artifacts.json`](../examples/doom-valt/caatinga.artifacts.json)
+
+> **Why so small?** The first version used the OpenZeppelin fungible vault (34 KB WASM). On mainnet, uploading it cost ~34.6 XLM in resource fees. The hand-written version is 3.3 KB and cost ~5.8 XLM to upload. It keeps the vault semantics with 1:1 shares, so no share-price math is needed.
+
+## Where the frontend calls the contract
+
+Everything happens on one screen, the **DoomValt (DV)** card ([`src/components/VaultCard.tsx`](../examples/doom-valt/src/components/VaultCard.tsx)), shown once a wallet is connected. Each button signs **one** mainnet transaction with the connected wallet (Freighter or another wallet from Stellar Wallets Kit). It goes through the Caatinga client, `caatingaClient.contract("doom_valt").invoke(...)` ([VaultCard.tsx:87](../examples/doom-valt/src/components/VaultCard.tsx#L87)), which uses the bindings that `ctg deploy` generated. The amount comes from the **Amount** field (XLM or DV, 7 decimals). The address comes from the **Recipient / spender** field (empty means your own address).
+
+| # | Function | What it does | Button | Arguments built at | Transaction |
+|---|---|---|---|---|---|
+| 1 | `deposit(from, amount)` | Moves `amount` XLM from your wallet into the vault and credits you `amount` DV. | **Deposit XLM**, [VaultCard.tsx:125](../examples/doom-valt/src/components/VaultCard.tsx#L125) | [VaultCard.tsx:76](../examples/doom-valt/src/components/VaultCard.tsx#L76) | TX_1 |
+| 2 | `withdraw(from, amount)` | Burns `amount` of your DV and sends you `amount` XLM. | **Withdraw XLM**, [VaultCard.tsx:128](../examples/doom-valt/src/components/VaultCard.tsx#L128) | [VaultCard.tsx:78](../examples/doom-valt/src/components/VaultCard.tsx#L78) | TX_2 |
+| 3 | `transfer(from, to, amount)` | Sends `amount` DV to the recipient. | **Transfer DV**, [VaultCard.tsx:131](../examples/doom-valt/src/components/VaultCard.tsx#L131) | [VaultCard.tsx:80](../examples/doom-valt/src/components/VaultCard.tsx#L80) | TX_3 |
+| 4 | `approve(owner, spender, amount)` | Lets the spender move up to `amount` of your DV. | **Approve DV**, [VaultCard.tsx:134](../examples/doom-valt/src/components/VaultCard.tsx#L134) | [VaultCard.tsx:82](../examples/doom-valt/src/components/VaultCard.tsx#L82) | TX_4 |
+| 5 | `transfer_from(spender, owner, to, amount)` | As spender, moves `amount` DV from the owner using the allowance. In the demo, owner, spender and receiver are all your address, so run **Approve DV** with an empty recipient first. | **Transfer from (allowance)**, [VaultCard.tsx:137](../examples/doom-valt/src/components/VaultCard.tsx#L137) | [VaultCard.tsx:84](../examples/doom-valt/src/components/VaultCard.tsx#L84) | TX_5 |
+
+The card also reads `balance(id)` and `total_assets()` (simulation only, no transaction) to show your DV and the XLM the vault holds ([VaultCard.tsx:49](../examples/doom-valt/src/components/VaultCard.tsx#L49)). After each transaction it lists a stellar.expert link to it.
+
+## Run it
+
+```bash
+cd examples/doom-valt
+npm install
+npx ctg sync-env --network mainnet   # point the app at mainnet
+npm run dev
+```
+
+Connect a wallet set to **Mainnet** with some XLM, enter an amount, and use the five buttons in order.
