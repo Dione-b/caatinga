@@ -156,6 +156,18 @@ inclusion fee, resource fee, and total in stroops. The estimate is **advisory**:
 fails, the command prints the reason and exits without an estimate instead of failing.
 `ctg deploy --dry-run` runs the same estimate.
 
+Rent is shown separately as unavailable: Soroban simulation does not return an independently
+settled rent amount. Rent depends on the ledger entries created, extended, or archived when the
+transaction is applied, so it must not be inferred from the refundable resource fee.
+
+## `ctg estimate invoke <contract.method> --source <identity> [--network testnet] [args...]`
+
+Builds and simulates a contract invocation without signing or submitting it. Prints the inclusion
+fee, resource fee, and total in stroops. As with deploy estimates, rent is identified separately
+but reported as unavailable because the simulation response does not expose a separate rent
+amount; the refundable resource fee also includes costs other than rent. Use the estimate as an
+advisory pre-flight only.
+
 ## `ctg estimate verify <circuit> [--network testnet]`
 
 Estimates the on-chain CPU and memory needed to verify a proof for a ZK circuit, without
