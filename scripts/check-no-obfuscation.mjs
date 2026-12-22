@@ -11,6 +11,7 @@
 //
 // Usage: node scripts/check-no-obfuscation.mjs [file...]
 //   With no arguments, every file tracked by git is checked.
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -76,13 +77,35 @@ const DEPENDENCY_FIELDS = [
 
 /**
  * Reviewed exceptions: `rule` is a rule id below, `path` a repo-relative path, and `match`
- * (optional) a substring the offending text must contain.
+ * (optional) tests the full detail or original source line before diagnostic truncation.
  */
 const ALLOWLIST = [
+  ...["", "@creit.tech/stellar-wallets-kit>"].flatMap((prefix) =>
+    [
+      "@trezor/connect-web: file:./src/stubs/empty-wallet-dep",
+      "@trezor/connect-plugin-stellar: file:./src/stubs/empty-wallet-dep",
+      "@hot-wallet/sdk: file:./src/stubs/hot-wallet-sdk",
+    ].map((stub) => ({
+      rule: "non-registry-dependency",
+      path: /^examples\/doom-valt\/package\.json$/,
+      match: (detail) => detail === `overrides.${prefix}${stub}`,
+      reason:
+        "DoomValt uses the browser template wallet stubs (docs/internal/template-overrides.md).",
+    }))
+  ),
+  ...["encoded-blob", "long-line"].map((rule) => ({
+    rule,
+    path: /^examples\/doom-valt\/src\/contracts\/generated\/doom_valt\/src\/client\.ts$/,
+    match: (source) =>
+      createHash("sha256").update(source.trim()).digest("hex") ===
+      "820ada77210c57ce83636714af44ac7b4a2214f0107150488f4439117bd57b16",
+    reason:
+      "Reviewed generated Spec containing eight Soroban XDR entries. Recheck on regeneration.",
+  })),
   {
     rule: "non-registry-dependency",
     path: /^packages\/templates\/[^/]+\/package\.json$/,
-    match: "file:./src/stubs/",
+    match: (detail) => detail.includes("file:./src/stubs/"),
     reason:
       "Wallet SDK stubs required by the template install-override contract (docs/internal/template-overrides.md).",
   },
@@ -129,10 +152,9 @@ const MAX_CODE_LINE_LENGTH = 500;
 
 const findings = [];
 
-function report(rule, file, line, detail) {
+function report(rule, file, line, detail, source = detail) {
   const allowed = ALLOWLIST.some(
-    (entry) =>
-      entry.rule === rule && entry.path.test(file) && (!entry.match || detail.includes(entry.match))
+    (entry) => entry.rule === rule && entry.path.test(file) && (!entry.match || entry.match(source))
   );
   if (!allowed) {
     findings.push({ rule, file, line, detail });
@@ -228,11 +250,11 @@ function checkFile(file) {
     }
     for (const rule of LINE_RULES) {
       if ((isCode || rule.alsoInDocs) && rule.pattern.test(line)) {
-        report(rule.id, file, lineNumber, `${rule.message}: ${line.trim().slice(0, 120)}`);
+        report(rule.id, file, lineNumber, `${rule.message}: ${line.trim().slice(0, 120)}`, line);
       }
     }
     if (isCode && line.length > MAX_CODE_LINE_LENGTH) {
-      report("long-line", file, lineNumber, `${line.length} chars (minified or packed code)`);
+      report("long-line", file, lineNumber, `${line.length} chars (minified or packed code)`, line);
     }
   });
 

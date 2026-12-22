@@ -24,7 +24,11 @@ ctg --help
 caatinga --help   # legacy alias for ctg
 ```
 
-To skip the global install, run the CLI through its package name: `npx @caatinga/cli <command>` (for example `npx @caatinga/cli init my-dapp`). Do not use a bare `npx ctg` or `npx caatinga` outside a project: npm resolves those names on the registry, where `ctg` is an unrelated package and `caatinga` does not exist. Inside a generated project, `npx ctg` is safe because `@caatinga/cli` is a local dev dependency. Pin an exact version for reproducible installs — see [Public API](./public-api.md).
+To skip the global install, run the CLI through its package name: `npx @caatinga/cli <command>` (for example `npx @caatinga/cli init my-dapp`).
+
+Do not use a bare `npx ctg` or `npx caatinga` outside a project: npm resolves those names on the registry, where `ctg` is an unrelated package and `caatinga` does not exist.
+
+Inside a generated project, `npx ctg` is safe because `@caatinga/cli` is a local dev dependency. Pin an exact version for reproducible installs — see [Public API](./public-api.md).
 
 From the repository:
 
