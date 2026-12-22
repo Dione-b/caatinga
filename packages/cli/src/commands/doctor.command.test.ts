@@ -254,6 +254,9 @@ describe("doctor command", () => {
       );
       const output = logSpy.mock.calls.map(([chunk]) => String(chunk)).join("\n");
       expect(output).toContain("Status: ready");
+      expect(output).toContain(
+        "https://github.com/Dione-b/caatinga/blob/main/docs/production-readiness.md"
+      );
       expect(process.exitCode).toBeUndefined();
     } finally {
       warnSpy.mockRestore();

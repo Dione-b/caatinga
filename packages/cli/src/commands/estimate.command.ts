@@ -95,7 +95,7 @@ export function registerEstimateCommand(program: Command): void {
 
         logger.info(`Verifier contract: ${circuit.verifierContract ?? "(not configured)"}`);
         logger.warn(
-          "Estimates are fitted to testnet simulations of the Caatinga verifier and depend only on the public-signal count. Simulate the real call with `stellar contract invoke --send=no` (or scripts/zk-verify-benchmark.mjs) for exact numbers."
+          "Estimates are fitted to testnet simulations of the Caatinga verifier and depend only on the public-signal count. Simulate the real call with `stellar contract invoke --send=no` (or https://github.com/Dione-b/caatinga/blob/main/scripts/zk-verify-benchmark.mjs) for exact numbers."
         );
       })
     );
