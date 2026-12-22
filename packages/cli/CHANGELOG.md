@@ -1,5 +1,11 @@
 ## Breaking changes policy
 
+## Unreleased
+
+### Minor Changes
+
+- Add `ctg estimate invoke` to build and simulate an invocation without submitting it, with inclusion, resource, and total fee output. Deploy and invoke estimates now explain that rent is reported as unavailable because simulation does not expose a separate applied rent amount; the refundable resource fee is not treated as rent.
+
 ## 3.17.0
 
 ### Minor Changes

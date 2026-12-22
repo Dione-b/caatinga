@@ -243,6 +243,11 @@ export {
   type EstimateDeployCostOptions,
 } from "./contracts/estimate-deploy-cost.js";
 export {
+  estimateInvokeCost,
+  type InvokeCostEstimate,
+  type EstimateInvokeCostOptions,
+} from "./contracts/estimate-invoke-cost.js";
+export {
   estimateZkVerifyCost,
   formatZkVerifyCostEstimate,
   ZK_BASE_CPU_INSTRUCTIONS,
