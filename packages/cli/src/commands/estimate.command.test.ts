@@ -89,7 +89,9 @@ describe("estimate verify command", () => {
       expect(output).toContain("CPU:");
       expect(output).toContain("Memory:");
       expect(output).toContain("Verifier contract: verifier");
-      expect(warnSpy.mock.calls.map((call) => String(call[0])).join("\n")).toContain("https://github.com/Dione-b/caatinga/blob/main/scripts/zk-verify-benchmark.mjs");
+      expect(warnSpy.mock.calls.map((call) => String(call[0])).join("\n")).toContain(
+        "https://github.com/Dione-b/caatinga/blob/main/scripts/zk-verify-benchmark.mjs"
+      );
       expect(process.exitCode).toBeUndefined();
     } finally {
       logSpy.mockRestore();
