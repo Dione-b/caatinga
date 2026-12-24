@@ -57,7 +57,7 @@
     "chalk": "^5.4.1",
     "commander": "^12.1.0",
     "execa": "^9.5.2",
-    "tar": "^8.1.8"
+    "tar": "^8.1.12"
   },
   "devDependencies": {
     "tsup": "^8.3.5",
